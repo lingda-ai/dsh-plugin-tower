@@ -5,12 +5,19 @@
 DSH 右侧栏的 **Agent 运行值守台**：一屏看清谁在飞、谁卡住、谁等你，并就地放行。
 
 > 适合同时开多个会话、或用「目标 / 后台作业 / 定时任务」让 agent 自己干活的人。
-> 源码：[GitHub](https://github.com/lingda-ai/dsh-plugin-tower) · [Gitee](https://gitee.com/linzhengtong/dsh-plugin-tower)
+>
+> 安装包：`dsh-plugin-tower`
+> 源码主干：[GitHub](https://github.com/lingda-ai/dsh-plugin-tower)（收录、审计、Issue 以此为准）
+> 国内镜像：[Gitee](https://gitee.com/linzhengtong/dsh-plugin-tower)（访问更快，内容与主干同源）
 
 ## 30 秒上手
 
 ```bash
-dsh plugin --profile <你的 profile> add dsh-plugin-tower
+# 官方源（推荐）
+dsh plugin --profile web add dsh-plugin-tower
+
+# 镜像慢或连不上时先换源
+dsh plugin --profile web add dsh-plugin-tower --registry https://registry.npmjs.org/
 ```
 
 装完在三个地方能找到它：
@@ -139,6 +146,26 @@ export TOWER_POLICY=~/code/ops/.tower/policy.json
   宿主不派发该事件时它不会出现，其它告警不受影响。
 - **升级要重启**：替换已安装版本后需完全退出 App。刷新页面只重载浏览器半。
 - **成本依赖账本**：装了账本才有成本节；没装或读不到时整节不出现，不会显示 ¥0。
+
+## 权限与兼容
+
+**读写的路径**（全部本机）
+
+| 路径 | 用途 |
+|---|---|
+| `~/.dsh/tower/` | 目标、后台作业、定时任务与策略文件 |
+| `~/.dsh/ledger/pricing.json` | 只读，用于成本节（装不装账本都不影响值守功能） |
+| `~/.dsh/profiles/<profile>/` | 只读会话记录，用于判断谁在飞、谁卡住 |
+
+**本地端点**：在 `127.0.0.1` 起一个只读 HTTP 端点给面板取数，不对外监听、不发外网请求、不采集遥测。
+
+**兼容**
+
+- DSH `0.1.7-rc.2` 实测可加载
+- Node `>= 22.6`（与 dsh 本体运行时要求对齐）
+- 宿主形态：`dsh web` 与 Desktop 有右侧栏；纯终端会话无右栏，但作业与定时仍照常执行
+
+**依赖**：零运行时依赖，`dsh.bundle` 与浏览器端 client 均打在包内，装完即生效，不需要重新构建。
 
 ## 升级与卸载
 
