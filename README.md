@@ -26,6 +26,8 @@ dsh plugin --profile web add dsh-plugin-tower
 dsh plugin --profile web add dsh-plugin-tower --registry https://registry.npmjs.org/
 ```
 
+插件入口导出 `apply(ctx)`；装好之后在 DSH 的插件中心就能看到它的面板，卸载不影响宿主里其它插件。
+
 装完在三个地方能找到它：
 
 - **输入框工具行右侧**的「塔台」按钮——有待处置时亮红角标；
