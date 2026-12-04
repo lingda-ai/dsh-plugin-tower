@@ -1,12 +1,12 @@
 > **收录声明 / Listing statement**：本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
-> This project authorizes DSH Plugin (https://dsh-plugin.org/) to list this repository and display its plugin information.
+> This project authorizes [DSH Plugin](https://dsh-plugin.org/) to list this repository and display its plugin information.
 > 分类 / Category：工作流与自动化（`workflow`）
 
 # 塔台 · Tower
 
 本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
 
-This project authorizes DSH Plugin (https://dsh-plugin.org/) to list this repository and display its plugin information.
+This project authorizes [DSH Plugin](https://dsh-plugin.org/) to list this repository and display its plugin information.
 
 分类 / Category：工作流与自动化（`workflow`）
 
