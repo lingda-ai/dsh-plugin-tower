@@ -33,7 +33,7 @@ DSH 右侧栏的 **Agent 值守台**（代号「塔台 / Tower」）：一屏看
 
 ## 在 DSH Desktop 里长什么样
 
-![空港套件五个面板的位置](docs/assets/panel-map.png)
+![空港套件五个面板的位置](https://cdn.jsdelivr.net/gh/lingda-ai/dsh-plugin-tower@main/docs/assets/panel-map.png)
 
 > 布局示意：本插件是塔台是独立工作区，不在五面板示意里；它管多会话的任务与依赖。真实渲染随版本与窗口宽度调整。
 
