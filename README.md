@@ -31,6 +31,14 @@ DSH 右侧栏的 **Agent 值守台**（代号「塔台 / Tower」）：一屏看
 > 源码主干：[GitHub](https://github.com/lingda-ai/dsh-plugin-tower)（收录、审计、Issue 以此为准）
 > 国内镜像：[Gitee](https://gitee.com/linzhengtong/dsh-plugin-tower)（访问更快，内容与主干同源）
 
+## 在 DSH Desktop 里长什么样
+
+![空港套件五个面板的位置](docs/assets/panel-map.png)
+
+> 布局示意：本插件是塔台是独立工作区，不在五面板示意里；它管多会话的任务与依赖。真实渲染随版本与窗口宽度调整。
+
+和它常一起装的是：[空港](https://github.com/lingda-ai/dsh-plugin-skyport)、[账本](https://github.com/lingda-ai/dsh-plugin-ledger)。想一次装齐就直接用元包 [空港套件](https://github.com/lingda-ai/dsh-plugin-skyport-kit)。
+
 ## 30 秒上手
 
 ```bash
