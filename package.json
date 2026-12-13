@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-tower",
-  "version": "0.12.7",
+  "version": "0.12.8",
   "description": "Tower: a local control tower for live agents in the right sidebar — goals, background jobs, schedules and the interventions they need.",
   "author": "LingDaAi (lingda-ai)",
   "repository": {
@@ -54,7 +54,8 @@
     "registry": "https://registry.npmjs.org"
   },
   "engines": {
-    "node": ">=22.6"
+    "node": ">=22.6",
+    "dsh": ">=0.2.2-rc.5 <0.3.0-0"
   },
   "dsh": {
     "bundle": {
@@ -81,7 +82,7 @@
       ]
     },
     "compatibility": {
-      "dsh": ">=0.2.3 <0.3.0-0",
+      "dsh": ">=0.2.2-rc.5 <0.3.0-0",
       "dshReleases": {
         "0.2.2-rc.5": "compatible"
       }
