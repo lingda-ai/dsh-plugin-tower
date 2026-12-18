@@ -17,7 +17,7 @@
 分类 / Category：工作流与自动化（`workflow`）
 
 > 安装包：`dsh-plugin-tower`
-> 发版归属：本仓是 npm 上 `dsh-plugin-tower` 的归属仓库；日常开发与发版在合仓 [lingda-ai/skyport-kit](https://github.com/lingda-ai/skyport-kit/tree/main/packages/tower) 进行，发版时自动同步到本仓。Issue 与 PR 请提到合仓。
+> 发版归属：本仓是 npm 上 `dsh-plugin-tower` 的归属仓库，也是本包的源码主仓；开发、Issue 与 PR、发版都在本仓进行（2026-12-18 起，合仓仅保留元包与旧快照）。
 > 国内镜像：[Gitee](https://gitee.com/linzhengtong/dsh-plugin-tower)（访问更快，内容与主干同源）
 
 
