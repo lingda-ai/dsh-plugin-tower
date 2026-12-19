@@ -71,6 +71,17 @@ assert(!recent.attention.some((item) => item.code === 'goal.idle'), '1 分钟前
 
 const running = await __internal.buildSnapshot(makeCtx({ running: true, phase: 'active', lastEventAt: now - 40 * 60000 }), { lean: false })
 assert(!running.attention.some((item) => item.code === 'goal.idle'), '正在跑 → 不报空转')
+// 假活：turn 还开着，但很久没有新事件——这是另一条规则，不混进 goal.idle。
+const stalled = running.attention.find((item) => item.code === 'flight.stalled')
+assert(Boolean(stalled), '执行中但 40 分钟无事件 → 出现 flight.stalled')
+assert(stalled.level === 'waiting', 'flight.stalled 是 waiting（长任务可能本来就安静）')
+assert(stalled.title.indexOf('40 分钟') >= 0, 'stalled 标题带分钟数')
+
+const stalledShort = await __internal.buildSnapshot(makeCtx({ running: true, phase: 'active', lastEventAt: now - 2 * 60000 }), { lean: false })
+assert(!stalledShort.attention.some((item) => item.code === 'flight.stalled'), '2 分钟前有事件 → 不报假活')
+
+const stalledIdle = await __internal.buildSnapshot(makeCtx({ running: false, phase: 'active', lastEventAt: now - 15 * 60000 }), { lean: false })
+assert(!stalledIdle.attention.some((item) => item.code === 'flight.stalled'), '没在跑 → 不走假活规则（交给 goal.idle）')
 
 const paused = await __internal.buildSnapshot(makeCtx({ running: false, phase: 'paused', lastEventAt: now - 40 * 60000 }), { lean: false })
 assert(!paused.attention.some((item) => item.code === 'goal.idle'), '目标已暂停 → 不报空转（paused 自己会报）')

@@ -83,6 +83,7 @@ const mod = captured.factory((name) => {
 
 // ---- 玩具渲染器 ----
 const text = []
+const propBag = []
 let elementCount = 0
 
 function walk(node) {
@@ -98,6 +99,7 @@ function walk(node) {
   if (typeof node !== 'object' || !node.__el) return
 
   const { type, props } = node
+  if (props) propBag.push(props)
   if (typeof type === 'function') {
     elementCount += 1
     const isClass = type.prototype && type.prototype.isReactComponent
@@ -188,6 +190,7 @@ const snapshot = {
       createdAt: now - 3600000,
       turn: 8,
       running: true,
+      lastEventAt: now - 12 * 60000,
       goal: {
         id: 'goal-1',
         revision: 4,
@@ -214,6 +217,7 @@ const snapshot = {
       origin: 'root',
       parentSession: '',
       createdAt: now - 7200000,
+      lastEventAt: now - 26 * 60000,
       turn: 3,
       running: false,
       goal: {
@@ -239,6 +243,7 @@ const snapshot = {
       origin: 'subagent',
       parentSession: 'session-b',
       createdAt: now - 600000,
+      lastEventAt: now - 3 * 60000,
       turn: 1,
       running: false,
       goal: null,
@@ -315,6 +320,12 @@ assert(joined.indexOf('第 8 轮') >= 0, '渲染出轮次元信息')
 assert(joined.indexOf('本机只读快照') >= 0, '渲染出页脚')
 assert(joined.indexOf('最近处置') >= 0, '渲染出「最近处置」分区')
 assert(joined.indexOf('v0.1.6') >= 0, '页脚渲染出版本号')
+// 本轮新增：搜索、批量处置、静默/卡住标记
+assert(propBag.some((p) => p.placeholder === '搜索工作区 / 目标'), '多会话时渲染出搜索框')
+assert(joined.indexOf('全部暂停') >= 0 || joined.indexOf('全部继续') >= 0, '多会话时渲染出批量处置入口')
+assert(/静默 \d+ 分钟/.test(joined), '航班卡渲染出静默时长')
+assert(joined.indexOf('可能卡住') >= 0, '执行中长时间无事件 → 渲染「可能卡住」')
+assert(joined.indexOf('较上次') < 0, '报告未加载时不显示环比')
 assert(joined.indexOf('已收场') >= 0, '渲染出「已收场」分区')
 assert(joined.indexOf('作业历史') >= 0, '渲染出「作业历史」分区')
 assert(joined.indexOf('审计') >= 0, '渲染出「审计」分区')

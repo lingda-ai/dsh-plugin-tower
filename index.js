@@ -49,6 +49,12 @@ const HISTORY_SCAN_SESSIONS = 12
 
 /** 「有目标在跑、但这么久没有事件」→ 视为可能空转。20 分钟是保守值。 */
 const IDLE_MS = 20 * 60 * 1000
+/**
+ * 「turn 还开着、但这么久没有提交事件」→ 视为可能假活/卡住。
+ * 与 IDLE_MS 分开：那个是目标没在跑，这个是还在跑却没动静。
+ * 10 分钟是折中：长时间构建/下载本来就安静，所以只报 waiting，不报 urgent。
+ */
+const STALL_MS = 10 * 60 * 1000
 const historyCache = new Map()
 
 const ACTION_HISTORY_LIMIT = 30
@@ -989,7 +995,40 @@ async function buildShiftReport(ctx, hours) {
   }
   lines.push('')
 
-  lines.push('## 二、本次处置（人点过且成功）')
+  lines.push('## 二、静默排行（谁最久没动静）')
+  const silentRows = (snapshot.flights || [])
+    .filter((flight) => flight.lastEventAt > 0)
+    .map((flight) => ({ flight, silentMs: now - flight.lastEventAt }))
+    .sort((a, b) => b.silentMs - a.silentMs)
+    .slice(0, 5)
+  if (silentRows.length === 0) {
+    lines.push('')
+    lines.push('- 无（没有可计算事件时间的活会话）')
+  } else {
+    lines.push('')
+    for (const row of silentRows) {
+      const flight = row.flight
+      const state = flight.running
+        ? '执行中'
+        : flight.goal
+          ? labelOf(PHASE_LABELS, flight.goal.phase)
+          : '无目标'
+      const what = flight.goal ? oneLine(flight.goal.objective, 80) : '（自由航行）'
+      lines.push(
+        '- ' +
+          oneLine(flight.cwdName, 36) +
+          ' · ' +
+          state +
+          ' · 静默 ' +
+          Math.max(0, Math.round(row.silentMs / 60000)) +
+          ' 分钟 · ' +
+          what,
+      )
+    }
+  }
+  lines.push('')
+
+  lines.push('## 三、本次处置（人点过且成功）')
   const recent = snapshot.recent || []
   if (recent.length === 0) {
     lines.push('')
@@ -1029,7 +1068,7 @@ async function buildShiftReport(ctx, hours) {
     lines.push('')
   }
 
-  lines.push('## 三、后台作业（最近 ' + spanHours + ' 小时，已收口）')
+  lines.push('## 四、后台作业（最近 ' + spanHours + ' 小时，已收口）')
   if (!history.ok || history.jobs.length === 0) {
     lines.push('')
     lines.push('- 无' + (history.ok ? '' : '（' + oneLine(history.error, 80) + '）'))
@@ -1072,7 +1111,7 @@ async function buildShiftReport(ctx, hours) {
   }
   lines.push('')
 
-  lines.push('## 四、已收场会话（带目标的）')
+  lines.push('## 五、已收场会话（带目标的）')
   if (!closed.ok || closed.closed.length === 0) {
     lines.push('')
     lines.push('- 无' + (closed.ok ? '' : '（' + oneLine(closed.error, 80) + '）'))
@@ -1087,7 +1126,7 @@ async function buildShiftReport(ctx, hours) {
   }
   lines.push('')
 
-  lines.push('## 五、审计')
+  lines.push('## 六、审计')
   lines.push('')
   if (!audit.enabled) {
     lines.push('- 未开启（本地审计默认关闭）')
@@ -1376,6 +1415,23 @@ function collectAttention(flights, now, policy, questions) {
           at: flight.lastEventAt,
         })
       }
+    }
+    // 假活检测：turn 还开着（面板显示「执行中」），但已经很久没有提交事件。
+    // 和 goal.idle 是两件事：那个是「没在跑」，这个是「在跑却没动静」。
+    // 长时间构建/下载本来就安静，所以只报 waiting，标题里也提示可能是长任务。
+    if (flight.running && flight.lastEventAt && now - flight.lastEventAt > STALL_MS) {
+      const stalledMinutes = Math.round((now - flight.lastEventAt) / 60000)
+      items.push({
+        level: 'waiting',
+        code: 'flight.stalled',
+        sessionId: flight.sessionId,
+        label: flight.cwdName,
+        title: '显示执行中，但已经有 ' + stalledMinutes + ' 分钟没有任何新事件',
+        detail:
+          (flight.goal && flight.goal.objective ? flight.goal.objective + ' · ' : '') +
+          '长时间命令可能本来就安静；若一直不动，回会话看看是不是卡住了',
+        at: flight.lastEventAt,
+      })
     }
     for (const job of flight.jobs) {
       if (job.status !== 'failed') continue

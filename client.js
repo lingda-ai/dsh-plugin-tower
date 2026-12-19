@@ -122,6 +122,25 @@ window.__ModuleLoader__.load({
         'sort.recent': '最近活动',
         'sort.name': '名称',
         'sort.onlyAttention': '只看待处置',
+        'search.placeholder': '搜索工作区 / 目标',
+        'search.clear': '清空',
+        'search.none': '没有匹配的会话，清空搜索框即可复原',
+        'flight.silent': '静默 {m} 分钟',
+        'flight.stalled': '可能卡住',
+        'batch.pause': '全部暂停',
+        'batch.resume': '全部继续',
+        'batch.confirm.pause': '再点一次：暂停全部',
+        'batch.confirm.resume': '再点一次：继续全部',
+        'batch.done': '已处置 {ok} 个',
+        'batch.partial': '成功 {ok} · 失败 {fail}',
+        'batch.none': '没有可批量处置的目标',
+        'act.sound': '提示音',
+        'sound.on': '提示音已开',
+        'sound.off': '提示音已关',
+        'sound.test': '试听',
+        'report.delta': '较上次：在飞 {live} · 待处置 {attention}',
+        'report.deltaSame': '与上次一致',
+        'report.first': '首次报告，暂无对比',
         'chip.current': '当前',
         'act.snooze': '稍后',
         'act.snoozeHint': '30 分钟内不再提示（只存在本机）',
@@ -285,6 +304,25 @@ window.__ModuleLoader__.load({
         'sort.recent': 'Recent',
         'sort.name': 'Name',
         'sort.onlyAttention': 'Needs you only',
+        'search.placeholder': 'Search workspace / goal',
+        'search.clear': 'Clear',
+        'search.none': 'No matching session — clear the search to restore',
+        'flight.silent': 'quiet {m}m',
+        'flight.stalled': 'may be stuck',
+        'batch.pause': 'Pause all',
+        'batch.resume': 'Resume all',
+        'batch.confirm.pause': 'Click again: pause all',
+        'batch.confirm.resume': 'Click again: resume all',
+        'batch.done': '{ok} handled',
+        'batch.partial': '{ok} ok · {fail} failed',
+        'batch.none': 'No goals to batch-handle',
+        'act.sound': 'Sound',
+        'sound.on': 'Sound on',
+        'sound.off': 'Sound off',
+        'sound.test': 'Test',
+        'report.delta': 'vs last: live {live} · needs you {attention}',
+        'report.deltaSame': 'Same as last time',
+        'report.first': 'First report — no baseline yet',
         'chip.current': 'current',
         'act.snooze': 'Later',
         'act.snoozeHint': 'Hide for 30 minutes (stored on this machine only)',
@@ -543,6 +581,21 @@ window.__ModuleLoader__.load({
   padding: 2px 6px; border-radius: 5px; cursor: pointer; }
 .twr-viewbar > button:hover { background: ${T.surface2}; color: ${T.text}; }
 .twr-viewbar > button[data-on="1"] { background: ${T.surface2}; color: ${T.text}; font-weight: 600; }
+.twr-search { position: relative; display: flex; align-items: center; margin: 2px 0 4px; }
+.twr-search input { width: 100%; height: 24px; padding: 0 22px 0 8px; border: 1px solid ${T.border}; border-radius: 7px;
+  background: ${T.surface}; color: ${T.text}; font: inherit; font-size: 11px; outline: none; }
+.twr-search input:focus { border-color: ${T.brand}; }
+.twr-search input::-webkit-search-cancel-button { display: none; }
+.twr-search__clear { position: absolute; right: 4px; width: 18px; height: 18px; border: 0; border-radius: 5px;
+  background: transparent; color: ${T.muted}; font-size: 13px; line-height: 1; cursor: pointer; }
+.twr-search__clear:hover { background: ${T.surface2}; color: ${T.text}; }
+.twr-batch { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin: 0 0 6px; }
+.twr-batch > button { border: 1px solid ${T.border}; background: ${T.surface}; color: ${T.text2}; font: inherit;
+  font-size: 10px; padding: 2px 7px; border-radius: 6px; cursor: pointer; }
+.twr-batch > button:hover { border-color: ${T.borderStrong}; color: ${T.text}; }
+.twr-batch > button[data-on="1"] { border-color: ${T.warn}; color: ${T.warn}; background: transparent; font-weight: 600; }
+.twr-batch > button[disabled] { opacity: .5; cursor: default; }
+.twr-batch__note { font-size: 10px; color: ${T.text2}; }
 .twr-group { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: transparent;
   color: ${T.text2}; font: inherit; font-size: 10.5px; padding: 5px 2px 3px; cursor: pointer; text-align: left; }
 .twr-group:hover { color: ${T.text}; }
@@ -852,16 +905,77 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /**
+     * 提示音：不开音频文件、不加依赖，用 Web Audio 合成两声短音。
+     * 只在「系统通知已经弹出」之后响，因此完全复用 6h 去重与升级策略，不会多吵一次。
+     * 默认关闭：值守台的第一原则是不打扰。
+     */
+    const SOUND_KEY = 'dsh-tower.sound.v1'
+
+    function readSound() {
+      try {
+        return window.localStorage.getItem(SOUND_KEY) === 'on'
+      } catch {
+        return false
+      }
+    }
+
+    function writeSound(on) {
+      try {
+        window.localStorage.setItem(SOUND_KEY, on ? 'on' : 'off')
+      } catch {
+        /* 不持久也不影响本轮 */
+      }
+    }
+
+    let audioCtx = null
+    function playChime() {
+      try {
+        const Ctor = window.AudioContext || window.webkitAudioContext
+        if (!Ctor) return false
+        if (!audioCtx) audioCtx = new Ctor()
+        if (audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') audioCtx.resume()
+        const start = audioCtx.currentTime
+        const tones = [
+          { freq: 880, at: 0 },
+          { freq: 660, at: 0.14 },
+        ]
+        for (const tone of tones) {
+          const osc = audioCtx.createOscillator()
+          const gain = audioCtx.createGain()
+          osc.type = 'sine'
+          osc.frequency.value = tone.freq
+          gain.gain.setValueAtTime(0.0001, start + tone.at)
+          gain.gain.exponentialRampToValueAtTime(0.06, start + tone.at + 0.02)
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + tone.at + 0.16)
+          osc.connect(gain)
+          gain.connect(audioCtx.destination)
+          osc.start(start + tone.at)
+          osc.stop(start + tone.at + 0.18)
+        }
+        return true
+      } catch {
+        return false
+      }
+    }
+
     const VIEW_KEY = 'dsh-tower.view.v1'
+    /** 上一次报告的计数快照：只用于「较上次」对比，不存报告正文。 */
+    const REPORT_KEY = 'dsh-tower.report.v1'
 
     function readView() {
       try {
         const raw = window.localStorage.getItem(VIEW_KEY)
         const parsed = raw ? JSON.parse(raw) : null
         const sort = parsed && (parsed.sort === 'recent' || parsed.sort === 'name') ? parsed.sort : 'attention'
-        return { sort, onlyAttention: Boolean(parsed && parsed.onlyAttention), collapsed: (parsed && parsed.collapsed) || {} }
+        return {
+          sort,
+          onlyAttention: Boolean(parsed && parsed.onlyAttention),
+          collapsed: (parsed && parsed.collapsed) || {},
+          query: parsed && typeof parsed.query === 'string' ? parsed.query : '',
+        }
       } catch {
-        return { sort: 'attention', onlyAttention: false, collapsed: {} }
+        return { sort: 'attention', onlyAttention: false, collapsed: {}, query: '' }
       }
     }
 
@@ -1365,6 +1479,10 @@ window.__ModuleLoader__.load({
         const onCreate = props.onCreate
         const onCopyGoalPrompt = props.onCopyGoalPrompt
         const goal = flight.goal
+        const silentMs = flight.lastEventAt ? Math.max(0, now - flight.lastEventAt) : 0
+        const silentMin = Math.floor(silentMs / 60000)
+        // 与宿主同一阈值：执行中但 10 分钟没有新事件 → 标「可能卡住」，不擅自处理。
+        const stalled = flight.running && silentMs > 10 * 60 * 1000
         const liveJobs = flight.jobs.filter((job) => job.status === 'running' || job.status === 'stopping')
         const failedJobs = flight.jobs.filter((job) => job.status === 'failed')
         const goalKey = 'goal:' + flight.sessionId + ':'
@@ -1399,6 +1517,11 @@ window.__ModuleLoader__.load({
             !goal ? h(Chip, { color: T.idle }, t('flight.noGoalChip')) : null,
             liveJobs.length > 0 ? h('span', null, t('flight.jobs', { n: liveJobs.length })) : null,
             failedJobs.length > 0 ? h('span', { style: { color: T.bad } }, t('flight.failedJobs', { n: failedJobs.length })) : null,
+            stalled
+              ? h(Chip, { color: T.warn }, t('flight.stalled') + ' · ' + t('flight.silent', { m: silentMin }))
+              : silentMin >= 1
+                ? h('span', { style: { color: T.faint } }, t('flight.silent', { m: silentMin }))
+                : null,
             h('span', { style: { flex: 1 } }),
             meta.length > 0
               ? h('span', { className: 'twr-card__meta', style: { color: T.faint, whiteSpace: 'nowrap' } }, meta)
@@ -1612,12 +1735,55 @@ window.__ModuleLoader__.load({
           },
           [armed],
         )
+        // 批量处置：多会话时一次暂停/继续所有目标。逐个发，逐个计数，失败如实报。
+        const [batchNote, setBatchNote] = React.useState('')
+        const [batchBusy, setBatchBusy] = React.useState('')
+        async function postOnce(payload) {
+          try {
+            const response = await fetch(API, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(payload),
+            })
+            const data = await response.json().catch(() => null)
+            return Boolean(data && data.ok === true)
+          } catch {
+            return false
+          }
+        }
+        async function runBatch(verb) {
+          const want = verb === 'pause' ? 'active' : 'paused'
+          const targets = flights.filter((flight) => flight.goal && flight.goal.phase === want)
+          if (targets.length === 0) {
+            setBatchNote(t('batch.none'))
+            return
+          }
+          setBatchBusy(verb)
+          setBatchNote('')
+          let ok = 0
+          let fail = 0
+          for (const flight of targets) {
+            const good = await postOnce({
+              action: verb === 'pause' ? 'goal.pause' : 'goal.resume',
+              sessionId: flight.sessionId,
+              goalId: flight.goal.id,
+              revision: flight.goal.revision,
+            })
+            if (good) ok += 1
+            else fail += 1
+          }
+          setBatchBusy('')
+          setBatchNote(fail > 0 ? t('batch.partial', { ok, fail }) : t('batch.done', { ok }))
+          store.refresh()
+        }
+
         // 建目标：行内输入，不再只往剪贴板塞一句话
         const [createFor, setCreateFor] = React.useState('')
         const [objective, setObjective] = React.useState('')
         const [capsOpen, setCapsOpen] = React.useState(false)
         const [closed, setClosed] = React.useState({ loading: false, rows: [], error: '', loaded: false })
         const [notifyOn, setNotifyOn] = React.useState(readNotifyOn)
+        const [soundOn, setSoundOn] = React.useState(readSound)
         const [notifyNote, setNotifyNote] = React.useState('')
         const [history, setHistory] = React.useState({ loading: false, rows: [], error: '', loaded: false, total: 0, scanned: 0 })
         const [report, setReport] = React.useState({
@@ -1628,6 +1794,7 @@ window.__ModuleLoader__.load({
           windowHours: 24,
           showPreview: false,
           copied: false,
+          delta: '',
           error: '',
         })
         const [audit, setAudit] = React.useState({
@@ -1646,7 +1813,15 @@ window.__ModuleLoader__.load({
         const urgentSessions = new Set(
           (snapshot.attention || []).filter((item) => item.level === 'urgent').map((item) => item.sessionId),
         )
-        const shownFlights = view.onlyAttention ? flights.filter((flight) => urgentSessions.has(flight.sessionId)) : flights
+        const query = String(view.query || '').trim().toLowerCase()
+        const hit = (values) => !query || values.some((value) => String(value || '').toLowerCase().indexOf(query) >= 0)
+        // 搜索只看「定位信息」：工作区、短 id、预设、目标。不读对话内容。
+        const matchedFlights = query
+          ? flights.filter((flight) => hit([flight.cwdName, flight.short, flight.agentPreset, flight.goal && flight.goal.objective]))
+          : flights
+        const shownFlights = view.onlyAttention
+          ? matchedFlights.filter((flight) => urgentSessions.has(flight.sessionId))
+          : matchedFlights
         const flightGroups = groupFlights(shownFlights, view.sort, urgentSessions)
         const grouped = flightGroups.length > 1
         // 每张卡片的公共 props；分组与平铺共用同一份，避免两处漂移。
@@ -1729,7 +1904,9 @@ window.__ModuleLoader__.load({
         const rawAttention = (snapshot.attention || []).filter(
           (item) => activeScope !== 'mine' || item.sessionId === ownSession,
         )
-        const attention = rawAttention.filter((item) => !snoozeMap[attentionKey(item)])
+        const attention = rawAttention
+          .filter((item) => !snoozeMap[attentionKey(item)])
+          .filter((item) => hit([item.label, item.title, item.detail]))
         const snoozedCount = rawAttention.length - attention.length
 
         const goalBySession = {}
@@ -1837,6 +2014,14 @@ window.__ModuleLoader__.load({
           }
         }, [])
 
+        function toggleSound() {
+          const next = !soundOn
+          writeSound(next)
+          setSoundOn(next)
+          // 打开时立刻响一次：既是反馈，也是试听。
+          if (next) playChime()
+        }
+
         async function toggleNotify() {
           setNotifyNote('')
           if (notifyOn) {
@@ -1894,6 +2079,31 @@ window.__ModuleLoader__.load({
             const response = await fetch(API + '?report=1&hours=24', { cache: 'no-store', headers: { accept: 'application/json' } })
             const data = await response.json().catch(() => null)
             if (!data || data.ok !== true) throw new Error((data && data.error) || 'HTTP ' + response.status)
+            // 与上一次报告对比：只存计数，不存正文；口径固定为「在飞 / 待处置」。
+            let delta = ''
+            try {
+              const counts = data.counts || {}
+              const prevRaw = window.localStorage.getItem(REPORT_KEY)
+              const prevCounts = prevRaw ? JSON.parse(prevRaw) : null
+              if (prevCounts && Number.isFinite(Number(prevCounts.live))) {
+                const diffLive = (Number(counts.live) || 0) - (Number(prevCounts.live) || 0)
+                const prevAttention = Number(prevCounts.urgent || 0) + Number(prevCounts.waiting || 0)
+                const diffAttention = (Number(counts.urgent) || 0) + (Number(counts.waiting) || 0) - prevAttention
+                const signed = (value) => (value > 0 ? '+' + value : String(value))
+                delta =
+                  diffLive === 0 && diffAttention === 0
+                    ? t('report.deltaSame')
+                    : t('report.delta', { live: signed(diffLive), attention: signed(diffAttention) })
+              } else {
+                delta = t('report.first')
+              }
+              window.localStorage.setItem(
+                REPORT_KEY,
+                JSON.stringify({ live: counts.live || 0, urgent: counts.urgent || 0, waiting: counts.waiting || 0, at: Date.now() }),
+              )
+            } catch {
+              delta = ''
+            }
             setReport((prev) =>
               Object.assign({}, prev, {
                 loading: false,
@@ -1901,6 +2111,7 @@ window.__ModuleLoader__.load({
                 markdown: String(data.markdown || ''),
                 generatedAt: Number(data.generatedAt) || Date.now(),
                 windowHours: Number(data.windowHours) || 24,
+                delta,
                 error: '',
               }),
             )
@@ -2184,6 +2395,20 @@ window.__ModuleLoader__.load({
                 },
                 notifyOn ? t('act.notifyOn') : t('act.notify'),
               ),
+              notifyOn
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'twr-btn twr-btn--ghost twr-mini',
+                      title: t('act.sound') + (soundOn ? ' · ' + t('sound.on') : ' · ' + t('sound.off')),
+                      style: soundOn ? { color: T.ok } : undefined,
+                      'aria-pressed': soundOn ? 'true' : 'false',
+                      onClick: toggleSound,
+                    },
+                    '\u266a',
+                  )
+                : null,
               h(
                 'button',
                 {
@@ -2333,7 +2558,7 @@ window.__ModuleLoader__.load({
                 Section,
                 {
                   title: t('section.flights'),
-                  count: flights.length,
+                  count: shownFlights.length,
                   kind: 'flights',
                   trailing:
                     flights.length > 1
@@ -2347,6 +2572,34 @@ window.__ModuleLoader__.load({
                   : h(
                       'div',
                       null,
+                      flights.length > 1
+                        ? h(
+                            'div',
+                            { className: 'twr-search' },
+                            h('input', {
+                              type: 'search',
+                              value: view.query || '',
+                              placeholder: t('search.placeholder'),
+                              'aria-label': t('search.placeholder'),
+                              onChange: (event) => updateView({ query: event.target.value }),
+                              onKeyDown: (event) => {
+                                if (event.key === 'Escape') updateView({ query: '' })
+                              },
+                            }),
+                            String(view.query || '').length > 0
+                              ? h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'twr-search__clear',
+                                    title: t('search.clear'),
+                                    onClick: () => updateView({ query: '' }),
+                                  },
+                                  '\u00d7',
+                                )
+                              : null,
+                          )
+                        : null,
                       h(
                         'div',
                         { className: 'twr-viewbar' },
@@ -2372,7 +2625,42 @@ window.__ModuleLoader__.load({
                           t('sort.onlyAttention'),
                         ),
                       ),
-                      h('div', { className: 'twr-grid' }, flightNodes),
+                      flights.length > 1
+                        ? h(
+                            'div',
+                            { className: 'twr-batch' },
+                            flights.some((flight) => flight.goal && flight.goal.phase === 'active')
+                              ? h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    'data-on': armed === 'batch:pause' ? '1' : '0',
+                                    disabled: batchBusy.length > 0,
+                                    onClick: () => requestConfirm('batch:pause', () => runBatch('pause')),
+                                  },
+                                  armed === 'batch:pause' ? t('batch.confirm.pause') : t('batch.pause'),
+                                )
+                              : null,
+                            flights.some((flight) => flight.goal && flight.goal.phase === 'paused')
+                              ? h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    'data-on': armed === 'batch:resume' ? '1' : '0',
+                                    disabled: batchBusy.length > 0,
+                                    onClick: () => requestConfirm('batch:resume', () => runBatch('resume')),
+                                  },
+                                  armed === 'batch:resume' ? t('batch.confirm.resume') : t('batch.resume'),
+                                )
+                              : null,
+                            batchNote.length > 0
+                              ? h('span', { className: 'twr-batch__note' }, batchNote)
+                              : null,
+                          )
+                        : null,
+                      shownFlights.length === 0
+                        ? h('div', { style: { fontSize: 10.5, lineHeight: 1.6, color: T.faint, padding: '2px 1px' } }, t('search.none'))
+                        : h('div', { className: 'twr-grid' }, flightNodes),
                     ),
                 flights.length > 0 && !flights.some((flight) => flight.goal)
                   ? h('div', { style: { fontSize: 10, lineHeight: 1.6, color: T.faint } }, t('flights.hint.goal'))
@@ -2928,6 +3216,9 @@ window.__ModuleLoader__.load({
                               renderReportMarkdown(report.markdown),
                             )
                           : null,
+                        report.delta
+                          ? h('div', { style: { fontSize: 9.5, color: T.text2, lineHeight: 1.5 } }, report.delta)
+                          : null,
                         h('div', { style: { fontSize: 9.5, color: T.faint, lineHeight: 1.5 } }, t('report.note')),
                       )
                 : null,
@@ -3109,6 +3400,7 @@ window.__ModuleLoader__.load({
               }
               notifiedNow.add(row.key)
               seen[row.key] = row.next || { at: Date.now(), count: 1 }
+              if (readSound()) playChime()
             } catch {
               /* 弹窗失败不影响面板 */
             }
