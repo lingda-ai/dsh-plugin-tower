@@ -43,10 +43,10 @@
     "goal",
     "orchestration",
     "sidebar",
-    "fleet",
-    "multi-machine",
     "approval",
-    "ops"
+    "ops",
+    "watchtower",
+    "local-first"
   ],
   "license": "Apache-2.0",
   "publishConfig": {
@@ -70,8 +70,8 @@
     "catalog": {
       "category": "workflow",
       "summary": {
-        "en": "Fleet ops console (codename Tower): one screen for which machines run agents, who is stuck, who awaits approval — approve or deny in place.",
-        "zh": "多机 Agent 值守台（代号 Tower）：一屏看清哪些机器在跑 Agent、谁卡住、谁在等你放行，并就地批准或拒绝。"
+        "en": "Local watchtower for live DSH agents: one sidebar screen for who is running, who is stuck, who awaits your answer — pause, resume or finish in place.",
+        "zh": "本机 Agent 值守台：一屏看清谁在跑、谁卡住、谁在等你回答，就地暂停、继续或完成。"
       },
       "capabilities": [
         "session",
