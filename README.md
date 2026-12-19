@@ -2,97 +2,55 @@
 > This project authorizes [DSH Plugin](https://dsh-plugin.org/) to list this repository and display its plugin information.
 > 分类 / Category：工作流与自动化（`workflow`）
 
-# 塔台 Tower · 空港套件
+# 塔台 Tower
 
-> **空港套件 · Skyport Agent Ops**
-> 本包是套件里的「塔台 Tower」（值守）。套件给 Agent 工位一套治理组件：账本（成本）· 航油（预算）· 黑匣子（回放）· 塔台（值守）· 链路（审计归集）· 机库（回滚）· 空港（总览）；七件共用同一份价格表、同一套审计口径。
-> 单机五件一次装齐（空港/账本/航油/黑匣子/机库）：`dsh plugin --profile web add @lingda-ai/dsh-plugin-skyport-kit`；塔台与链路单独装。
-> **能力边界**：单机看本机；多机值守需 Hub 汇总。
->
-> 同套件：[账本](https://github.com/lingda-ai/dsh-plugin-ledger) · [航油](https://github.com/lingda-ai/dsh-plugin-quota) · [黑匣子](https://github.com/lingda-ai/dsh-plugin-replay) · [塔台](https://github.com/lingda-ai/dsh-plugin-tower) · [链路](https://github.com/lingda-ai/dsh-plugin-hublink) · [机库](https://github.com/lingda-ai/dsh-plugin-vault) · [空港](https://github.com/lingda-ai/dsh-plugin-skyport)
->
-> *Suite: cost, budget, replay, watch, audit relay, rollback and one overview pane — one price table, one audit trail. Works standalone on one machine; cross-machine aggregation and central policy require the Hub console (via `hublink`).*
+**同时开多个 Agent 会话时，一屏看清谁在跑、谁卡住、谁在等你放行，并就地处理。**
 
+DSH 右侧栏的本地值守台。**装一个包、零配置、不接管 Agent**；单机可用，不需要 Hub，不需要额外模型。
 
-分类 / Category：工作流与自动化（`workflow`）
+![塔台 Tower 界面预览](https://raw.githubusercontent.com/lingda-ai/dsh-plugin-tower/main/docs/assets/tower-cover.png)
 
-> 安装包：`dsh-plugin-tower`
-> 发版归属：本仓是 npm 上 `dsh-plugin-tower` 的归属仓库，也是本包的源码主仓；开发、Issue 与 PR、发版都在本仓进行（2026-12-18 起，合仓仅保留元包与旧快照）。
-> 国内镜像：[Gitee](https://gitee.com/linzhengtong/dsh-plugin-tower)（访问更快，内容与主干同源）
-
-
-[![verify](https://github.com/lingda-ai/dsh-plugin-tower/actions/workflows/verify.yml/badge.svg)](https://github.com/lingda-ai/dsh-plugin-tower/actions/workflows/verify.yml)
-
-DSH 右侧栏的 **Agent 值守台**（代号「塔台 / Tower」）：一屏看清哪个机器在跑、谁卡住、谁等你放行，并就地批准。
-
-> 适合同时开多个会话、或用「目标 / 后台作业 / 定时任务」让 agent 自己干活的人。
->
-> 安装包：`dsh-plugin-tower`
-> 源码主干：[GitHub](https://github.com/lingda-ai/dsh-plugin-tower)（收录、审计、Issue 以此为准）
-> 国内镜像：[Gitee](https://gitee.com/linzhengtong/dsh-plugin-tower)（访问更快，内容与主干同源）
-
-## 在 DSH Desktop 里长什么样
-
-![空港套件五个面板的位置](https://cdn.jsdelivr.net/gh/lingda-ai/dsh-plugin-tower@main/docs/assets/panel-map.png)
-
-> 布局示意：本插件是塔台是独立工作区，不在五面板示意里；它管多会话的任务与依赖。真实渲染随版本与窗口宽度调整。
-
-和它常一起装的是：[空港](https://github.com/lingda-ai/dsh-plugin-skyport)、[账本](https://github.com/lingda-ai/dsh-plugin-ledger)。想一次装齐就直接用元包 [空港套件](https://github.com/lingda-ai/dsh-plugin-skyport-kit)。
-
-## 30 秒上手
+## 30 秒安装
 
 ```bash
-# 官方源（推荐）
 dsh plugin --profile web add dsh-plugin-tower
-
-# 镜像慢或连不上时先换源
-dsh plugin --profile web add dsh-plugin-tower --registry https://registry.npmjs.org/
 ```
 
-插件入口导出 `apply(ctx)`；装好之后在 DSH 的插件中心就能看到它的面板，卸载不影响宿主里其它插件。
+装完重启 DSH，在输入框工具行点 **「塔台」**，或打开右侧栏标签 **「塔台」**；有待处理事项时按钮上会出现角标。
 
-装完在三个地方能找到它：
+> 网络慢可以加 `--registry https://registry.npmjs.org/`。升级后需要完全退出 App 再打开（不是刷新页面）。
 
-- **输入框工具行右侧**的「塔台」按钮——有待处置时亮红角标；
-- **右侧栏标签**「塔台」；
-- **空白右栏引导页**里的「塔台」卡片。
+## 30 秒看懂
 
-> 安装后立即生效；**升级**需要完全退出 App 再打开（不是刷新页面）。
+![塔台 30 秒演示](https://raw.githubusercontent.com/lingda-ai/dsh-plugin-tower/main/docs/assets/tower-demo.gif)
+
+## 它解决什么问题
+
+| 你遇到的麻烦 | 塔台怎么处理 |
+|---|---|
+| 同时开 5、6 个会话，不知道哪个还在跑、哪个早就停了 | **航班**：每个活 Agent 一张卡，显示当前目标、轮次、已运行时长和最近活动；多工作区自动分组 |
+| Agent 在等你回答/审批，转头就忘了 | 顶部 **「需要你」** 聚合：等回答、目标受阻、作业失败、暂停的会话优先显示；窗口不在前台也能弹通知 |
+| 想让它自己跑，又怕失控 | 卡片上直接 **暂停 / 继续 / 完成**；`完成` 与 `终止` 都是两段确认；目标 20 分钟没动静会标成「可能空转」 |
+| 后台命令挂了不知道 | **后台作业**：显示退出码、耗时和输出尾部，可先看日志，再决定终止或回会话处理 |
+| 交班、周报要写半天 | **值守报告**：面板内预览，可下载 `.md` 或分享单文件 HTML；都不含对话内容 |
+| 担心插件权限和隐私 | 本机只读快照、无账号、不出网；动作只在你点击后生效；审计可选、带哈希链可校验 |
 
 ## 你会看到什么
 
-```
-┌ 塔台  全机运行值守                        通知  紧凑  ↻ ┐
-│ 全机  1 在飞 · 0 执行中 · 1 待处置 · 0 后台 · 0 定时      │
-├────────────────────────────────────────────────────────┤
-│ 需要你                                                  │
-│ ┃ ⛔ 目标受阻：缺少宿主接口凭证        3m 前  [打开会话]  │
-│ 航班                                                    │
-│ ● harness  ⟨当前⟩                    bc835d33-c         │
-│   把右侧栏插件做成可交付的产品                           │
-│   ⟨执行中⟩ ⟨2 个后台作业⟩    cordis · 第 21 轮 · 14h43m  │
-│   [打开会话] [暂停] [完成]                               │
-│ 后台作业  ⌄                                             │
-│ [失败] pnpm build   4.0KB · 12s · exit 1     [日志][终止]│
-│ 定时航班  ⌄                                             │
-│ [已排程] 每日站会纪要            10m 后  [立即执行]       │
-│ 审计 · 作业历史 · 最近处置 · 已收场 · 值守报告            │
-└ v0.9.0 · 本机只读快照 · 动作只在你点击后生效      16:02:57 ┘
-```
-
 | 区块 | 回答什么 | 能做什么 |
 |---|---|---|
-| **需要你** | 现在有没有事必须人判断：**agent 在等你回答**、目标受阻、作业失败、目标暂停 | 打开会话、继续、终止、稍后 30 分钟 |
-| **航班** | 每个活 agent 在干什么；**多工作区自动分组**，组头显示数量与待处置数 | 暂停 / 继续 / 完成目标，开新目标 |
+| **顶部总览** | 全机有几路在飞、几个执行中、几个待处置、几个后台作业和定时任务 | 一眼扫完，点「刷新」立即取数 |
+| **需要你** | 现在有没有事必须人判断：Agent 在等你回答、目标受阻、作业失败、目标暂停 | 打开会话、继续、终止、稍后 30 分钟 |
+| **航班** | 每个活 Agent 在干什么；多工作区自动分组，组头显示数量与待处置数 | 暂停 / 继续 / 完成目标，开新目标；可切「待处置优先 / 最近活动 / 名称」 |
 | **后台作业** | 有哪些命令在跑、为什么失败 | 看日志尾部、终止 |
 | **定时航班** | 下一次什么时候自动跑 | 立即执行 |
-| **作业历史** | 最近 24 小时跑过什么 | 只读（来自持久化日志，重启后还在） |
-| **最近处置** | 我刚才按了什么、生效没 | 只读 |
-| **已收场** | 关掉的会话最后是什么状态 | 只读，可重新打开 |
-| **审计** | 要不要留下可校验的操作记录 | 开始/停止记录、导出、校验 |
-| **值守报告** | 这一段时间怎么交接给别人 | 排版预览 / 复制 / 下载 `.md` / **分享 HTML** |
+| **审计** | 是否需要留下可校验的操作记录（默认关闭） | 开始 / 停止、导出、校验哈希链 |
+| **作业历史 / 已收场** | 最近 24 小时跑过什么；关掉的会话最后停在哪 | 只读；已收场可重新打开 |
+| **值守报告** | 这一班怎么交接给别人 | 预览、复制、下载 `.md`、分享单文件 HTML |
 
-## 四个常见用法
+> 截图与动图来自本机实测的 DSH 0.3.0-rc.2 环境；实际的卡片数量、语言和布局会随会话与窗口宽度变化。
+
+## 六个常见用法
 
 **① agent 卡在问我时，我第一时间知道。**
 它调用 `ask_user_question` 的那一刻，面板顶部就会出现「在等你回答：…」，点开直接回到那个会话。
@@ -123,6 +81,8 @@ dsh plugin --profile web add dsh-plugin-tower --registry https://registry.npmjs.
 `$DSH_HOME/.dsh/tower/audit.jsonl`，每条带前一条的哈希**和操作者（`用户@主机`）**；
 `[校验]` 会指出被改动的是第几条。默认关闭，关闭时连目录都不创建。
 单文件超过 5MB 自动轮转成 `audit.jsonl.1`（保留一份备份），不会无限增长。
+
+> 塔台可以独立使用，不依赖其它插件。若还想看成本、预算、回放和备份，可按需再装：[账本](https://github.com/lingda-ai/dsh-plugin-ledger) · [航油](https://github.com/lingda-ai/dsh-plugin-quota) · [黑匣子](https://github.com/lingda-ai/dsh-plugin-replay) · [机库](https://github.com/lingda-ai/dsh-plugin-vault) · [空港](https://github.com/lingda-ai/dsh-plugin-skyport)；一次装齐五个面板可用元包 `@lingda-ai/dsh-plugin-skyport-kit`。链路 `dsh-plugin-hublink` 需接 Hub，单独装。
 
 ## 设置
 
