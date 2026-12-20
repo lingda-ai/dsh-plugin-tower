@@ -16,7 +16,7 @@
 
 | # | 事项 | 状态 | 说明 |
 |---|---|---|---|
-| P1 | Gitee 主仓 | ✅ 已完成 | `gitee.com/linzhengtong/dsh-plugin-tower`（私有） |
+| P1 | Gitee 主仓 | ✅ 已完成 | `gitee.com/lingdaai/dsh-plugin-tower`（私有） |
 | P2 | 仓库可见性改为**公开** | ⬜ | 目录收录与外部安装都要求公开；改完把 README 里的安装行补上 |
 | P3 | GitHub 镜像仓 | ⬜ | **better-sidebar 目录只收 GitHub URL**；缺它进不了默认组合 |
 | P4 | npm 发布 `dsh-plugin-tower` | ⬜ | 名字已查：**未被占用**（registry 404）。标准安装路径是 npm，Git URL 安装对普通用户是门槛 |
