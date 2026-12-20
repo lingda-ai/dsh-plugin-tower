@@ -1,0 +1,44 @@
+# 手动发布到 npm：GitHub Actions 里用仓库 / 组织 Secret `NPM_TOKEN`（自动化令牌）。
+# 触发：Actions → npm publish (manual) → Run workflow，或在命令行 `gh workflow run publish.yml`。
+# 前置：package.json 的 version 已升好、测试绿、tag 已推；发布前会再跑一遍产物闸门（prepublishOnly）。
+name: publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '只做打包预演，不真正上传 (true/false)'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: 'https://registry.npmjs.org'
+      - name: 全量测试
+        run: node scripts/run-tests.mjs
+      - name: 产物闸门（打包后验那一份）
+        run: node scripts/verify-artifact.mjs --pack --tests ./test
+      - name: npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            npm publish --dry-run --registry https://registry.npmjs.org/
+          else
+            npm publish --registry https://registry.npmjs.org/ --access public
+          fi
+      - name: 回读 npm registry
+        if: ${{ inputs.dry_run != 'true' }}
+        run: |
+          sleep 5
+          echo "latest=$(npm view dsh-plugin-tower version --registry https://registry.npmjs.org/)"
+          npm view dsh-plugin-tower version dist.unpackedSize dist.fileCount time --json --registry https://registry.npmjs.org/ | head -40
