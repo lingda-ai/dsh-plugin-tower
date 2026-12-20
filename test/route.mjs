@@ -239,7 +239,7 @@ assert(auditVerify.body.ok === true && typeof auditVerify.body.verify.ok === 'bo
 const report = await call('GET', '/dsh-tower/api?report=1&hours=24', { host: '127.0.0.1:64700' })
 assert(report.status === 200 && report.body.ok === true, '值守报告 200')
 assert(String(report.body.markdown).indexOf('# 值守报告') === 0, '报告 markdown 以标题开头')
-assert(String(report.body.markdown).indexOf('## 六、审计') >= 0, '报告包含审计小节')
+assert(String(report.body.markdown).indexOf('## 七、审计') >= 0, '报告包含审计小节')
 assert(report.body.windowHours === 24, '报告窗口参数生效')
 
 const reportHtml = await call('GET', '/dsh-tower/api?report=1&format=html&hours=24', { host: '127.0.0.1:64700' })

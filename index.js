@@ -16,7 +16,7 @@ import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
 import { userInfo, hostname, homedir } from 'node:os'
 import { mkdirSync, appendFileSync, readFileSync, writeFileSync, statSync, readdirSync, renameSync, existsSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join, resolve, isAbsolute } from 'node:path'
 import { rejectUntrusted } from './lib/admission.js'
 
 const API_PREFIX = '/dsh-tower/api'
@@ -239,6 +239,139 @@ function readJobsFromEvents(events) {
   }
   return Array.from(byId.values())
 }
+
+/**
+ * 产出捕获：从会话事件里认「写过的文件」与「交付出去的产物」。
+ *
+ * 只认成功落地的文件写入类调用，不猜、不扫盘：
+ *   tool/call   name ∈ write | edit | apply_patch | str_replace_editor | present
+ *   tool/result message.toolCallId 配对；message.isError === true 的不算
+ * 相对路径按会话 cwd 解析；apply_patch 只取 Add / Update / Move to，删除不算产出。
+ * 只看最近 OUTPUT_SCAN_EVENTS 条事件：轮询每 4s 一次，不能把长会话全量翻一遍。
+ */
+const OUTPUT_SCAN_EVENTS = 600
+const OUTPUT_LIMIT = 12
+const OUTPUT_KIND_LABELS = { write: '写入', edit: '编辑', patch: '补丁', present: '交付' }
+
+function patchPathsOf(input) {
+  const paths = []
+  let updatedAt = -1
+  for (const line of String(input || '').split('\n')) {
+    const add = /^\*\*\* Add File:\s*(.+?)\s*$/.exec(line)
+    if (add) {
+      paths.push(add[1])
+      updatedAt = -1
+      continue
+    }
+    const update = /^\*\*\* Update File:\s*(.+?)\s*$/.exec(line)
+    if (update) {
+      paths.push(update[1])
+      updatedAt = paths.length - 1
+      continue
+    }
+    const move = /^\*\*\* Move to:\s*(.+?)\s*$/.exec(line)
+    if (move) {
+      // 「Update File A」紧跟「Move to B」= 改名：产出是 B，A 不再单列。
+      if (updatedAt >= 0) {
+        paths[updatedAt] = move[1]
+        updatedAt = -1
+      } else {
+        paths.push(move[1])
+      }
+      continue
+    }
+    if (/^\*\*\* (?:Delete File|End Patch)/.test(line)) updatedAt = -1
+  }
+  return paths
+}
+
+function parseArgs(rawArgs) {
+  if (rawArgs && typeof rawArgs === 'object') return rawArgs
+  if (typeof rawArgs !== 'string' || rawArgs.length === 0) return null
+  try {
+    const parsed = JSON.parse(rawArgs)
+    return parsed && typeof parsed === 'object' ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function outputPathsOfCall(name, rawArgs) {
+  const args = parseArgs(rawArgs)
+  const paths = []
+  if (name === 'present') {
+    const files = args && Array.isArray(args.files) ? args.files : []
+    for (const file of files) if (file && typeof file.path === 'string') paths.push({ path: file.path, kind: 'present' })
+    return paths
+  }
+  if (name === 'write' || name === 'edit') {
+    if (args && typeof args.file_path === 'string') paths.push({ path: args.file_path, kind: name === 'write' ? 'write' : 'edit' })
+    return paths
+  }
+  if (name === 'str_replace_editor') {
+    const command = args && typeof args.command === 'string' ? args.command : ''
+    if (args && typeof args.path === 'string' && (command === 'create' || command === 'str_replace' || command === 'insert')) {
+      paths.push({ path: args.path, kind: 'edit' })
+    }
+    return paths
+  }
+  if (name === 'apply_patch') {
+    const input = args && typeof args.input === 'string' ? args.input : ''
+    for (const path of patchPathsOf(input)) paths.push({ path, kind: 'patch' })
+    return paths
+  }
+  return paths
+}
+
+function resolveOutputPath(cwd, raw) {
+  let value = String(raw || '').trim()
+  if (value.length === 0) return ''
+  if (value.startsWith('~/')) value = join(homedir(), value.slice(2))
+  if (!isAbsolute(value)) {
+    if (typeof cwd !== 'string' || cwd.length === 0) return ''
+    value = resolve(cwd, value)
+  }
+  return value
+}
+
+function readOutputsFromEvents(events, cwd) {
+  if (!Array.isArray(events) || events.length === 0) return []
+  const calls = new Map()
+  const outputs = new Map()
+  for (const event of events) {
+    if (!event || typeof event.type !== 'string') continue
+    const data = event.data || {}
+    if (event.type === 'tool/call') {
+      const name = typeof data.name === 'string' ? data.name : ''
+      if (!OUTPUT_TOOLS.has(name)) continue
+      const callId = String(data.callId || '')
+      if (callId.length === 0) continue
+      calls.set(callId, { name, args: data.arguments, at: Number(event.time) || 0 })
+      continue
+    }
+    if (event.type !== 'tool/result') continue
+    const message = data.message || {}
+    const callId = String(message.toolCallId || data.toolCallId || '')
+    const call = calls.get(callId)
+    if (!call) continue
+    calls.delete(callId)
+    if (message.isError === true || data.isError === true) continue
+    const at = Number(event.time) || call.at || 0
+    for (const entry of outputPathsOfCall(call.name, call.args)) {
+      const full = resolveOutputPath(cwd, entry.path)
+      if (full.length === 0) continue
+      const prev = outputs.get(full)
+      // 同一文件多次写入：保留最新时间；只要交付过就标成「交付」。
+      const kind = entry.kind === 'present' || (prev && prev.kind === 'present') ? 'present' : entry.kind
+      outputs.set(full, { path: full, name: baseName(full), kind, at: Math.max(at, prev ? prev.at : 0), count: (prev ? prev.count : 0) + 1 })
+    }
+  }
+  return Array.from(outputs.values())
+    .sort((a, b) => b.at - a.at)
+    .slice(0, OUTPUT_LIMIT)
+}
+
+const OUTPUT_TOOLS = new Set(['write', 'edit', 'apply_patch', 'str_replace_editor', 'present'])
 
 /** 读取并缓存一个存量会话里「已收口」的作业记录。 */
 async function scanSessionJobs(persistence, snap) {
@@ -1068,7 +1201,35 @@ async function buildShiftReport(ctx, hours) {
     lines.push('')
   }
 
-  lines.push('## 四、后台作业（最近 ' + spanHours + ' 小时，已收口）')
+  lines.push('## 四、产出（最近写入 / 交付的文件）')
+  const outputRows = []
+  for (const flight of snapshot.flights || []) {
+    for (const out of flight.outputs || []) outputRows.push({ flight, out })
+  }
+  outputRows.sort((a, b) => b.out.at - a.out.at)
+  if (outputRows.length === 0) {
+    lines.push('')
+    lines.push('- 无（只统计 write / edit / apply_patch / 交付 调用；bash 重定向不算）')
+  } else {
+    lines.push('')
+    for (const row of outputRows.slice(0, 10)) {
+      lines.push(
+        '- ' +
+          clockOf(row.out.at) +
+          ' ' +
+          oneLine(row.out.name, 60) +
+          ' · ' +
+          labelOf(OUTPUT_KIND_LABELS, row.out.kind) +
+          ' · ' +
+          oneLine(row.flight.cwdName, 24) +
+          (row.out.count > 1 ? ' · 共 ' + row.out.count + ' 次' : ''),
+      )
+      lines.push('  - ' + oneLine(row.out.path, 160))
+    }
+  }
+  lines.push('')
+
+  lines.push('## 五、后台作业（最近 ' + spanHours + ' 小时，已收口）')
   if (!history.ok || history.jobs.length === 0) {
     lines.push('')
     lines.push('- 无' + (history.ok ? '' : '（' + oneLine(history.error, 80) + '）'))
@@ -1111,7 +1272,7 @@ async function buildShiftReport(ctx, hours) {
   }
   lines.push('')
 
-  lines.push('## 五、已收场会话（带目标的）')
+  lines.push('## 六、已收场会话（带目标的）')
   if (!closed.ok || closed.closed.length === 0) {
     lines.push('')
     lines.push('- 无' + (closed.ok ? '' : '（' + oneLine(closed.error, 80) + '）'))
@@ -1126,7 +1287,7 @@ async function buildShiftReport(ctx, hours) {
   }
   lines.push('')
 
-  lines.push('## 六、审计')
+  lines.push('## 七、审计')
   lines.push('')
   if (!audit.enabled) {
     lines.push('- 未开启（本地审计默认关闭）')
@@ -1295,6 +1456,15 @@ function collectFlights(ctx, now) {
     }
     if (lastEventAt === 0 && goal) lastEventAt = goal.updatedAt || 0
 
+    // 产出：只看最近 OUTPUT_SCAN_EVENTS 条事件；拿不到事件就空数组，不影响其它字段。
+    let outputs = []
+    if (session && typeof session.snapshotEvents === 'function') {
+      const total = Number(session.seq) || 0
+      const from = Math.max(0, total - OUTPUT_SCAN_EVENTS)
+      const events = attempt(() => session.snapshotEvents(from), null)
+      outputs = readOutputsFromEvents(Array.isArray(events) ? events.slice(-OUTPUT_SCAN_EVENTS) : [], cwd)
+    }
+
     flights.push({
       sessionId,
       short: shortId(sessionId),
@@ -1309,6 +1479,7 @@ function collectFlights(ctx, now) {
       lastEventAt,
       goal,
       jobs,
+      outputs,
     })
   }
 
@@ -1862,4 +2033,4 @@ export function apply(ctx) {
  * 仅供本仓库的离线冒烟测试使用：不参与宿主装配。
  * 有了它，「快照形状」和「动作分发」可以在没有真机 boot 的情况下被断言。
  */
-export const __internal = { buildSnapshot, handleAction, collectAttention, projectGoal, projectJob, handleRequest, readJobTail, recentActions, collectCapabilities, readGoalFromEvents, collectClosedGoals, readJobsFromEvents, collectJobHistory, IDLE_MS, auditStatus, auditVerify, appendAudit, buildShiftReport, readPolicy, normalizePolicy, maybeAutoPause, readLedgerCosts, noteSessionEvent, listPendingQuestions, PENDING_QUESTION_TTL, markdownToHtml, loadPolicy, TEAM_POLICY_FILE, resetPolicyCache }
+export const __internal = { buildSnapshot, handleAction, collectAttention, projectGoal, projectJob, handleRequest, readJobTail, recentActions, collectCapabilities, readGoalFromEvents, collectClosedGoals, readJobsFromEvents, collectJobHistory, readOutputsFromEvents, outputPathsOfCall, patchPathsOf, OUTPUT_KIND_LABELS, IDLE_MS, auditStatus, auditVerify, appendAudit, buildShiftReport, readPolicy, normalizePolicy, maybeAutoPause, readLedgerCosts, noteSessionEvent, listPendingQuestions, PENDING_QUESTION_TTL, markdownToHtml, loadPolicy, TEAM_POLICY_FILE, resetPolicyCache }

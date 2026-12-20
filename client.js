@@ -127,6 +127,13 @@ window.__ModuleLoader__.load({
         'search.none': '没有匹配的会话，清空搜索框即可复原',
         'flight.silent': '静默 {m} 分钟',
         'flight.stalled': '可能卡住',
+        'flight.outputs': '{n} 个产出',
+        'outputs.hint': '点文件名复制路径',
+        'outputs.copied': '已复制路径',
+        'outputs.kind.write': '写入',
+        'outputs.kind.edit': '编辑',
+        'outputs.kind.patch': '补丁',
+        'outputs.kind.present': '交付',
         'batch.pause': '全部暂停',
         'batch.resume': '全部继续',
         'batch.confirm.pause': '再点一次：暂停全部',
@@ -309,6 +316,13 @@ window.__ModuleLoader__.load({
         'search.none': 'No matching session — clear the search to restore',
         'flight.silent': 'quiet {m}m',
         'flight.stalled': 'may be stuck',
+        'flight.outputs': '{n} output(s)',
+        'outputs.hint': 'click a file name to copy its path',
+        'outputs.copied': 'path copied',
+        'outputs.kind.write': 'written',
+        'outputs.kind.edit': 'edited',
+        'outputs.kind.patch': 'patched',
+        'outputs.kind.present': 'delivered',
         'batch.pause': 'Pause all',
         'batch.resume': 'Resume all',
         'batch.confirm.pause': 'Click again: pause all',
@@ -596,6 +610,24 @@ window.__ModuleLoader__.load({
 .twr-batch > button[data-on="1"] { border-color: ${T.warn}; color: ${T.warn}; background: transparent; font-weight: 600; }
 .twr-batch > button[disabled] { opacity: .5; cursor: default; }
 .twr-batch__note { font-size: 10px; color: ${T.text2}; }
+.twr-outputs { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.twr-outputs__toggle { display: flex; align-items: center; gap: 4px; width: 100%; border: 0; background: transparent;
+  color: ${T.text2}; font: inherit; font-size: 10px; padding: 1px 0; cursor: pointer; text-align: left; min-width: 0; }
+.twr-outputs__toggle:hover { color: ${T.text}; }
+.twr-outputs__chev { color: ${T.faint}; flex: 0 0 auto; }
+.twr-outputs__count { font-weight: 600; flex: 0 0 auto; }
+.twr-outputs__last { color: ${T.muted}; min-width: 0; }
+.twr-outputs__ago { color: ${T.faint}; margin-left: auto; flex: 0 0 auto; }
+.twr-outputs__list { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 0 9px;
+  border-left: 2px solid ${T.border}; }
+.twr-outputs__item { display: flex; align-items: center; gap: 5px; width: 100%; border: 0; background: transparent;
+  color: ${T.text}; font: inherit; font-size: 10.5px; padding: 1px 2px; border-radius: 5px; cursor: pointer; text-align: left; min-width: 0; }
+.twr-outputs__item:hover { background: ${T.surface2}; }
+.twr-outputs__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.twr-outputs__kind { flex: 0 0 auto; font-size: 9px; padding: 0 4px; border-radius: 999px; border: 1px solid ${T.border}; color: ${T.muted}; }
+.twr-outputs__kind--present { color: ${T.ok}; border-color: color-mix(in srgb, ${T.ok} 45%, transparent); }
+.twr-outputs__times { flex: 0 0 auto; color: ${T.faint}; font-size: 9px; }
+.twr-outputs__copied { flex: 0 0 auto; color: ${T.ok}; font-size: 9px; }
 .twr-group { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: transparent;
   color: ${T.text2}; font: inherit; font-size: 10.5px; padding: 5px 2px 3px; cursor: pointer; text-align: left; }
 .twr-group:hover { color: ${T.text}; }
@@ -929,24 +961,35 @@ window.__ModuleLoader__.load({
     }
 
     let audioCtx = null
-    function playChime() {
+    /**
+     * 提示音分级：urgent（要人马上处理）三连音偏高偏急，waiting 双音偏柔。
+     * 不追求音效库，只要关着面板也听得出「这次要不要起身」。
+     */
+    function playChime(level) {
       try {
         const Ctor = window.AudioContext || window.webkitAudioContext
         if (!Ctor) return false
         if (!audioCtx) audioCtx = new Ctor()
         if (audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') audioCtx.resume()
         const start = audioCtx.currentTime
-        const tones = [
-          { freq: 880, at: 0 },
-          { freq: 660, at: 0.14 },
-        ]
+        const tones =
+          level === 'urgent'
+            ? [
+                { freq: 988, at: 0, gain: 0.075 },
+                { freq: 784, at: 0.12, gain: 0.075 },
+                { freq: 988, at: 0.24, gain: 0.075 },
+              ]
+            : [
+                { freq: 880, at: 0, gain: 0.06 },
+                { freq: 660, at: 0.14, gain: 0.06 },
+              ]
         for (const tone of tones) {
           const osc = audioCtx.createOscillator()
           const gain = audioCtx.createGain()
           osc.type = 'sine'
           osc.frequency.value = tone.freq
           gain.gain.setValueAtTime(0.0001, start + tone.at)
-          gain.gain.exponentialRampToValueAtTime(0.06, start + tone.at + 0.02)
+          gain.gain.exponentialRampToValueAtTime(tone.gain, start + tone.at + 0.02)
           gain.gain.exponentialRampToValueAtTime(0.0001, start + tone.at + 0.16)
           osc.connect(gain)
           gain.connect(audioCtx.destination)
@@ -1336,13 +1379,28 @@ window.__ModuleLoader__.load({
       function copyText(value) {
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(value)
+            const pending = navigator.clipboard.writeText(value)
+            if (pending && typeof pending.catch === 'function') pending.catch(() => {})
             return true
           }
         } catch {
           /* 落到下面的兜底 */
         }
-        return false
+        // 兜底：headless / 非安全上下文里 clipboard API 可能缺失，用选区复制再试一次。
+        try {
+          const area = document.createElement('textarea')
+          area.value = value
+          area.setAttribute('readonly', '')
+          area.style.position = 'fixed'
+          area.style.opacity = '0'
+          document.body.appendChild(area)
+          area.select()
+          const ok = document.execCommand && document.execCommand('copy')
+          document.body.removeChild(area)
+          return Boolean(ok)
+        } catch {
+          return false
+        }
       }
 
       function useSnapshot() {
@@ -1488,6 +1546,14 @@ window.__ModuleLoader__.load({
         const goalKey = 'goal:' + flight.sessionId + ':'
         const busy = action.pending.indexOf(goalKey) === 0
         const meta = flightMetaParts(flight, now, t).join(' · ')
+        const outputs = Array.isArray(flight.outputs) ? flight.outputs : []
+        const [showOutputs, setShowOutputs] = React.useState(false)
+        const [copiedOut, setCopiedOut] = React.useState('')
+        const copyOutput = (out) => {
+          copyText(out.path)
+          setCopiedOut(out.path)
+          window.setTimeout(() => setCopiedOut((value) => (value === out.path ? '' : value)), 1500)
+        }
 
         return h(
           'article',
@@ -1527,6 +1593,51 @@ window.__ModuleLoader__.load({
               ? h('span', { className: 'twr-card__meta', style: { color: T.faint, whiteSpace: 'nowrap' } }, meta)
               : null,
           ),
+          outputs.length > 0
+            ? h(
+                'div',
+                { className: 'twr-outputs' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'twr-outputs__toggle',
+                    title: t('outputs.hint'),
+                    'aria-expanded': showOutputs,
+                    onClick: () => setShowOutputs((value) => !value),
+                  },
+                  h('span', { className: 'twr-outputs__chev' }, showOutputs ? '▾' : '▸'),
+                  h('span', { className: 'twr-outputs__count' }, t('flight.outputs', { n: outputs.length })),
+                  h('span', { className: 'twr-ellipsis twr-outputs__last' }, outputs[0].name + (outputs.length > 1 ? ' +' + (outputs.length - 1) : '')),
+                  h('span', { className: 'twr-outputs__ago' }, formatElapsed(outputs[0].at, now)),
+                ),
+                showOutputs
+                  ? h(
+                      'div',
+                      { className: 'twr-outputs__list' },
+                      outputs.map((out) =>
+                        h(
+                          'button',
+                          {
+                            key: out.path,
+                            type: 'button',
+                            className: 'twr-outputs__item',
+                            title: out.path,
+                            onClick: () => copyOutput(out),
+                          },
+                          h('span', { className: 'twr-outputs__name' }, out.name),
+                          h('span', { className: 'twr-outputs__kind' + (out.kind === 'present' ? ' twr-outputs__kind--present' : '') }, t('outputs.kind.' + out.kind)),
+                          copiedOut === out.path
+                            ? h('span', { className: 'twr-outputs__copied' }, t('outputs.copied'))
+                            : out.count > 1
+                              ? h('span', { className: 'twr-outputs__times' }, '×' + out.count)
+                              : null,
+                        ),
+                      ),
+                    )
+                  : null,
+              )
+            : null,
           h(
             'div',
             { className: 'twr-card__actions', style: { display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap', marginTop: 1 } },
@@ -3400,7 +3511,7 @@ window.__ModuleLoader__.load({
               }
               notifiedNow.add(row.key)
               seen[row.key] = row.next || { at: Date.now(), count: 1 }
-              if (readSound()) playChime()
+              if (readSound()) playChime(row.item.level)
             } catch {
               /* 弹窗失败不影响面板 */
             }

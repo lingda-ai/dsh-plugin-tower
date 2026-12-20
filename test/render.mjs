@@ -207,6 +207,10 @@ const snapshot = {
         { id: 'bash-1', label: 'pnpm build', kind: 'bash', status: 'failed', progress: '', detail: 'exit 1', startedAt: now - 90000, finishedAt: now - 60000, outputBytes: 4096 },
         { id: 'bash-2', label: 'pnpm test', kind: 'bash', status: 'running', progress: 'running 12/40', detail: '', startedAt: now - 40000, finishedAt: 0, outputBytes: 8192 },
       ],
+      outputs: [
+        { path: '/tmp/tower/docs/周报.docx', name: '周报.docx', kind: 'present', at: now - 120000, count: 2 },
+        { path: '/tmp/tower/README.md', name: 'README.md', kind: 'write', at: now - 600000, count: 1 },
+      ],
     },
     {
       sessionId: 'session-b',
@@ -333,6 +337,9 @@ assert(joined.indexOf('值守报告') >= 0, '渲染出「值守报告」分区')
 assert(joined.indexOf('策略：闲置') >= 0, '审计分区里渲染出策略行')
 assert(joined.indexOf('没有动静') >= 0, '渲染出空转提示')
 assert(joined.indexOf('通知') >= 0, '头部渲染出通知开关')
+assert(joined.indexOf('2 个产出') >= 0, '航班卡渲染出产出数量')
+assert(joined.indexOf('周报.docx +1') >= 0, '产出摘要显示最近文件名与其余数量')
+assert(joined.indexOf('已复制路径') < 0, '未点击时不显示复制提示')
 
 // 空快照也要能渲染（新装用户第一眼）
 const emptyStore = {

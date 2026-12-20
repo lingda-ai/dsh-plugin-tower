@@ -51,7 +51,15 @@ const ctx = {
         readAt: () => ({ chunks: [], next: 0, lossy: false }),
       }
     }
-    if (name === 'sessions') return { get: () => ({ header: { id: 'session-a', createdAt: now - 3600000, cwd: '/tmp/projects/tower', isSeeded: false }, eventAt: () => ({ time: now - 60000 }) }) }
+    if (name === 'sessions') return { get: () => ({
+      header: { id: 'session-a', createdAt: now - 3600000, cwd: '/tmp/projects/tower', isSeeded: false },
+      eventAt: () => ({ time: now - 60000 }),
+      seq: 2,
+      snapshotEvents: () => [
+        { type: 'tool/call', time: now - 120000, data: { callId: 'w1', name: 'write', arguments: JSON.stringify({ file_path: '/tmp/projects/tower/值守周报.md', content: 'x' }) } },
+        { type: 'tool/result', time: now - 110000, data: { message: { toolCallId: 'w1', isError: false } } },
+      ],
+    }) }
     if (name === 'schedule') return { catalog: async () => [] }
     if (name === 'sessionPersistence') {
       return {
@@ -86,12 +94,13 @@ assert(md.indexOf('## 二、静默排行') >= 0, '有静默排行小节')
 assert(md.indexOf('静默 ') >= 0, '静默排行带静默分钟数')
 assert(md.indexOf('## 三、本次处置') >= 0, '有本次处置小节')
 assert(md.indexOf('暂停') >= 0, '处置时间线里有刚才的暂停')
-assert(md.indexOf('## 四、后台作业') >= 0, '有后台作业小节')
+assert(md.indexOf('## 四、产出') >= 0 && md.indexOf('值守周报.md') >= 0, '有产出小节且列出写过的文件')
+assert(md.indexOf('## 五、后台作业') >= 0, '有后台作业小节')
 assert(md.indexOf('共 1 条：已完成 0 · 失败 1') >= 0, '作业小节先给汇总结论')
 assert(md.indexOf('失败明细') >= 0 && md.indexOf('pnpm test') >= 0, '有失败时优先摊开失败明细')
 assert(md.indexOf('exit code: 1') >= 0, '失败明细带退出码')
-assert(md.indexOf('## 五、已收场会话') >= 0 && md.indexOf('整理迁移脚本') >= 0, '已收场目标进入报告')
-assert(md.indexOf('## 六、审计') >= 0 && md.indexOf('未开启') >= 0, '审计关闭时如实写未开启')
+assert(md.indexOf('## 六、已收场会话') >= 0 && md.indexOf('整理迁移脚本') >= 0, '已收场目标进入报告')
+assert(md.indexOf('## 七、审计') >= 0 && md.indexOf('未开启') >= 0, '审计关闭时如实写未开启')
 assert(md.indexOf('不含对话内容') >= 0, '结尾声明不包含对话内容')
 
 // 服务全缺
