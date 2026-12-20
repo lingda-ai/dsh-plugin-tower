@@ -220,6 +220,57 @@ window.__ModuleLoader__.load({
         'sched.next': '{when}执行',
         'sched.target.new': '新会话',
         'sched.target.session': '投递到会话',
+        // 0.12.16 降噪 + 首次上手 + 值班自检
+        'act.ignore': '忽略本次',
+        'act.ignoreHint': '先收起这一条；它消失后再出现会重新提醒（只存在本机）',
+        'act.mute': '静音 1 小时',
+        'act.muteHint': '1 小时内不再提示这个会话的待处置，也不弹通知（只存在本机）',
+        'snooze.hidden': '已收起 {n} · 恢复',
+        'snooze.hiddenHint': '被稍后、忽略或静音的条目；点一下全部恢复显示',
+        'attention.more': '同一会话还有 {n} 条',
+        'attention.less': '收起',
+        'onboard.title': '三步看懂塔台（约 1 分钟）',
+        'onboard.dismiss': '不再提示',
+        'onboard.step1': '让一个会话跑一条会失败的后台命令',
+        'onboard.step2': '失败出现在「需要你」，点 [接手] 发回一句',
+        'onboard.step3': '点「值守报告」生成可交接的一页',
+        'onboard.try': '试一次',
+        'onboard.trying': '发送中…',
+        'onboard.copy': '复制指令',
+        'onboard.copied': '已复制',
+        'onboard.sent': '已发给「{name}」，几秒后看「需要你」',
+        'onboard.tryHint': '给会话「{name}」发一条指令：跑一条会失败的后台命令，然后停下',
+        'onboard.noSession': '先在左侧打开或新建一个会话，再回来点「试一次」',
+        'onboard.noPrompt': '当前宿主不支持从面板发指令，可以先复制指令粘到会话里',
+        'onboard.trialPrompt': "请调用 bash 工具在后台（run_in_background: true）运行一条会失败的命令：sh -c 'sleep 3; echo tower-trial >&2; exit 1'。提交后只回复「已提交」，不要做别的。",
+        'section.selfcheck': '值班自检',
+        'selfcheck.ok': '一切就绪',
+        'selfcheck.issues': '{n} 项要留意',
+        'selfcheck.caps': '宿主接口',
+        'selfcheck.capsOk': '{ok}/{total} 项可用',
+        'selfcheck.capsMissing': '缺：{names}',
+        'selfcheck.noCaps': '还没拿到',
+        'selfcheck.stream': '事件流',
+        'selfcheck.streamOk': '最近事件 {when}前',
+        'selfcheck.streamNone': '还没收到宿主事件（「在等你回答」靠它推断）',
+        'selfcheck.audit': '审计',
+        'selfcheck.auditOn': '记录中 · {n} 条',
+        'selfcheck.auditOff': '未开启（可选）',
+        'selfcheck.notify': '系统通知',
+        'selfcheck.notifyOn': '已开',
+        'selfcheck.notifyOff': '未开（点顶部「通知」开启）',
+        'selfcheck.notifyBlocked': '权限被拒绝（在浏览器站点设置里改）',
+        'selfcheck.notifyUnsupported': '当前环境不支持',
+        'selfcheck.sound': '提示音',
+        'selfcheck.soundOn': '已开（urgent 三连音 / waiting 双音）',
+        'selfcheck.soundOff': '已关',
+        'selfcheck.policy': '策略',
+        'selfcheck.policyOk': '无警告',
+        'selfcheck.policyWarn': '有 {n} 条警告',
+        'selfcheck.poll': '取数',
+        'selfcheck.pollOk': '上次 {time} · 正常',
+        'selfcheck.pollErr': '上次失败：{err}',
+        'selfcheck.note': '只看本机状态 · 不发外网请求 · 有异常先看这里',
         'foot.note': '本机只读快照 · 动作只在你点击后生效',
         'foot.at': '更新于 {time}',
         'err.title': '取数失败',
@@ -415,6 +466,57 @@ window.__ModuleLoader__.load({
         'sched.next': 'runs {when}',
         'sched.target.new': 'new session',
         'sched.target.session': 'this session',
+        // 0.12.16 noise control + onboarding + self-check
+        'act.ignore': 'Ignore',
+        'act.ignoreHint': 'Hide this one; it comes back if it disappears and reappears (this machine only)',
+        'act.mute': 'Mute 1h',
+        'act.muteHint': 'No alerts or notifications for this session for 1 hour (this machine only)',
+        'snooze.hidden': '{n} hidden · restore',
+        'snooze.hiddenHint': 'Snoozed, ignored or muted items; click to show them all again',
+        'attention.more': '{n} more from this session',
+        'attention.less': 'Collapse',
+        'onboard.title': 'Tower in 3 steps (about a minute)',
+        'onboard.dismiss': 'Do not show again',
+        'onboard.step1': 'Have a session run a background command that fails',
+        'onboard.step2': 'The failure shows up in "Needs you": press 接手 and send',
+        'onboard.step3': 'Open "Shift report" for a one-page handoff',
+        'onboard.try': 'Try it',
+        'onboard.trying': 'Sending…',
+        'onboard.copy': 'Copy prompt',
+        'onboard.copied': 'Copied',
+        'onboard.sent': 'Sent to "{name}" — watch "Needs you" in a few seconds',
+        'onboard.tryHint': 'Sends session "{name}" a prompt: run a background command that fails, then stop',
+        'onboard.noSession': 'Open or start a session on the left, then come back and press "Try it"',
+        'onboard.noPrompt': 'This host cannot send prompts from the panel; copy the prompt into a session instead',
+        'onboard.trialPrompt': "Call the bash tool in the background (run_in_background: true) to run a command that fails: sh -c 'sleep 3; echo tower-trial >&2; exit 1'. Then reply only \"submitted\" and do nothing else.",
+        'section.selfcheck': 'Watchdog check',
+        'selfcheck.ok': 'all good',
+        'selfcheck.issues': '{n} to note',
+        'selfcheck.caps': 'Host APIs',
+        'selfcheck.capsOk': '{ok}/{total} available',
+        'selfcheck.capsMissing': 'missing: {names}',
+        'selfcheck.noCaps': 'not received yet',
+        'selfcheck.stream': 'Event stream',
+        'selfcheck.streamOk': 'last event {when} ago',
+        'selfcheck.streamNone': 'no host events yet (question detection relies on it)',
+        'selfcheck.audit': 'Audit',
+        'selfcheck.auditOn': 'recording · {n} entries',
+        'selfcheck.auditOff': 'off (optional)',
+        'selfcheck.notify': 'System notifications',
+        'selfcheck.notifyOn': 'on',
+        'selfcheck.notifyOff': 'off (use "Notify" at the top)',
+        'selfcheck.notifyBlocked': 'permission denied (change it in the browser site settings)',
+        'selfcheck.notifyUnsupported': 'not supported here',
+        'selfcheck.sound': 'Sound',
+        'selfcheck.soundOn': 'on (urgent triple / waiting double)',
+        'selfcheck.soundOff': 'off',
+        'selfcheck.policy': 'Policy',
+        'selfcheck.policyOk': 'no warnings',
+        'selfcheck.policyWarn': '{n} warning(s)',
+        'selfcheck.poll': 'Polling',
+        'selfcheck.pollOk': 'last {time} · ok',
+        'selfcheck.pollErr': 'last failed: {err}',
+        'selfcheck.note': 'Local state only · no outbound requests · look here first when something seems off',
         'foot.note': 'Local read-only snapshot · actions apply only when you click',
         'foot.at': 'updated {time}',
         'err.title': 'Snapshot unavailable',
@@ -640,6 +742,7 @@ window.__ModuleLoader__.load({
 .twr-outputs__kind--present { color: ${T.ok}; border-color: color-mix(in srgb, ${T.ok} 45%, transparent); }
 .twr-outputs__times { flex: 0 0 auto; color: ${T.faint}; font-size: 9px; }
 .twr-outputs__copied { flex: 0 0 auto; color: ${T.ok}; font-size: 9px; }
+.twr-more { align-self: flex-start; height: 18px; padding: 0 6px; font-size: 10px; }
 .twr-handoff { display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
 .twr-handoff__box { width: 100%; box-sizing: border-box; resize: vertical; min-height: 44px; font: inherit; font-size: 11px;
   line-height: 1.55; padding: 6px 8px; border-radius: 6px; border: 1px solid ${T.border}; background: ${T.surface};
@@ -778,6 +881,7 @@ window.__ModuleLoader__.load({
             caps: data.caps && typeof data.caps === 'object' ? data.caps : null,
             policy: data.policy && typeof data.policy === 'object' ? data.policy : state.policy || null,
             policyWarnings: Array.isArray(data.policyWarnings) ? data.policyWarnings : [],
+            stream: data.stream && typeof data.stream === 'object' ? data.stream : state.stream || null,
             counts: data.counts || EMPTY_COUNTS,
             attention: Array.isArray(data.attention) ? data.attention : [],
             flights: full && Array.isArray(data.flights) ? data.flights : full ? [] : state.flights,
@@ -1154,6 +1258,139 @@ window.__ModuleLoader__.load({
       }
       return out
     }
+
+    // #region 降噪：同会话合并 / 忽略本次 / 静音 1 小时；以及首次上手进度
+    const SNOOZE_KEY = 'dsh-tower.snooze.v1'
+    const MUTE_KEY = 'dsh-tower.mute.v1'
+    const IGNORED_KEY = 'dsh-tower.ignored.v1'
+    const ONBOARD_KEY = 'dsh-tower.onboard.v1'
+    const MUTE_MS = 60 * 60 * 1000
+
+    /** 一条待处置的唯一键：与通知去重、稍后、忽略共用同一套口径。 */
+    function attentionKeyOf(item) {
+      return [item.code, item.sessionId, item.jobId || ''].join(':')
+    }
+
+    function readLocalMap(key) {
+      try {
+        const raw = window.localStorage.getItem(key)
+        const parsed = raw ? JSON.parse(raw) : null
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+      } catch {
+        return {}
+      }
+    }
+
+    function writeLocalMap(key, value) {
+      try {
+        window.localStorage.setItem(key, JSON.stringify(value))
+      } catch {
+        /* 隐私模式下不持久，本轮仍生效 */
+      }
+    }
+
+    function readSnoozeMap() {
+      return readLocalMap(SNOOZE_KEY)
+    }
+    function readMuteMap() {
+      return readLocalMap(MUTE_KEY)
+    }
+    function readIgnoredMap() {
+      return readLocalMap(IGNORED_KEY)
+    }
+
+    /** 「忽略本次」：条目还在就继续忽略；条目消失（已处理 / 作业被清掉）就自动忘掉，以后再出现会重新提醒。 */
+    function pruneIgnored(map, attention) {
+      const live = new Set((attention || []).filter(Boolean).map(attentionKeyOf))
+      const out = {}
+      for (const key of Object.keys(map || {})) {
+        if (live.has(key)) out[key] = map[key]
+      }
+      return out
+    }
+
+    /**
+     * 「需要你」降噪过滤：被静音的会话、被忽略的本条、还在稍后窗口里的条目都挡掉。
+     * 返回可见条目与各类被收起（隐藏）的数量——只做过滤，不改原始数据。
+     */
+    function filterAttention(attention, opts) {
+      const now = Number(opts && opts.now) || 0
+      const snooze = (opts && opts.snooze) || {}
+      const mute = (opts && opts.mute) || {}
+      const ignored = (opts && opts.ignored) || {}
+      const items = []
+      let snoozed = 0
+      let muted = 0
+      let ignoredCount = 0
+      for (const item of attention || []) {
+        if (!item) continue
+        const mutedUntil = Number(mute[item.sessionId])
+        if (Number.isFinite(mutedUntil) && mutedUntil > now) {
+          muted += 1
+          continue
+        }
+        if (Object.prototype.hasOwnProperty.call(ignored, attentionKeyOf(item))) {
+          ignoredCount += 1
+          continue
+        }
+        const snoozedUntil = Number(snooze[attentionKeyOf(item)])
+        if (Number.isFinite(snoozedUntil) && snoozedUntil > now) {
+          snoozed += 1
+          continue
+        }
+        items.push(item)
+      }
+      return { items, snoozed, muted, ignored: ignoredCount }
+    }
+
+    /**
+     * 按会话把「需要你」合并成组：组的顺序按组内首条出现的位置（服务端已按紧急度排好），
+     * 组内保持原顺序。同会话有多条时，面板默认只露第一条，其余折起来（「同一会话还有 N 条」）。
+     */
+    function groupAttention(attention) {
+      const groups = []
+      const index = new Map()
+      for (const item of attention || []) {
+        if (!item) continue
+        const sid = String(item.sessionId || '')
+        if (!index.has(sid)) {
+          index.set(sid, groups.length)
+          groups.push({ sessionId: sid, label: item.label || '', items: [] })
+        }
+        groups[index.get(sid)].items.push(item)
+      }
+      return groups
+    }
+
+    /** 通知引擎用：被静音 / 忽略 / 稍后的条目不弹（面板与通知同一口径）。 */
+    function audibleAttention(attention, now) {
+      return filterAttention(attention, {
+        snooze: readSnoozeMap(),
+        mute: readMuteMap(),
+        ignored: pruneIgnored(readIgnoredMap(), attention),
+        now,
+      }).items
+    }
+
+    /** 首次上手进度：只存四个布尔（dismissed / sent / takeover / report），不含任何内容。 */
+    function readOnboard() {
+      const raw = readLocalMap(ONBOARD_KEY)
+      return {
+        dismissed: Boolean(raw.dismissed),
+        sent: Boolean(raw.sent),
+        takeover: Boolean(raw.takeover),
+        report: Boolean(raw.report),
+      }
+    }
+
+    function writeOnboard(value) {
+      writeLocalMap(ONBOARD_KEY, {
+        dismissed: Boolean(value.dismissed),
+        sent: Boolean(value.sent),
+        takeover: Boolean(value.takeover),
+        report: Boolean(value.report),
+      })
+    }
     // #endregion
 
     // #region atoms
@@ -1350,7 +1587,6 @@ window.__ModuleLoader__.load({
     // #endregion
     // #region panel
     function makePanel(ctx, t, store) {
-      const SNOOZE_KEY = 'dsh-tower.snooze.v1'
       const DENSITY_KEY = 'dsh-tower.density.v1'
       const SECTIONS_KEY = 'dsh-tower.sections.v1'
 
@@ -1779,6 +2015,7 @@ window.__ModuleLoader__.load({
           if (ok) {
             setDraft(null)
             onSnooze(item) // 指令已发出：这一条先收起，别在等 agent 执行时反复催你
+            if (typeof props.onTakenOver === 'function') props.onTakenOver(item)
           }
         }
         return h(
@@ -1848,6 +2085,8 @@ window.__ModuleLoader__.load({
             h(Button, { tone: 'ghost', onClick: () => props.onOpen(item.sessionId) }, t('act.open')),
             h('span', { style: { flex: 1 } }),
             h(Button, { tone: 'ghost', title: t('act.snoozeHint'), onClick: () => onSnooze(item) }, t('act.snooze')),
+            h(Button, { tone: 'ghost', title: t('act.ignoreHint'), onClick: () => props.onIgnore(item) }, t('act.ignore')),
+            h(Button, { tone: 'ghost', title: t('act.muteHint'), onClick: () => props.onMute(item) }, t('act.mute')),
           ),
           draft !== null
             ? h(
@@ -1881,6 +2120,63 @@ window.__ModuleLoader__.load({
         )
       }
 
+      /**
+       * 首次上手卡片：三步看懂（跑一次 → 接手一次 → 出一页报告），约 1 分钟。
+       * 只显示到三步都做过、或用户点「不再提示」为止；进度只存 4 个布尔在本机。
+       */
+      function OnboardingCard(props) {
+        const t = props.t
+        const mark = (done) => h('span', { style: { width: 14, flex: '0 0 auto', color: done ? T.ok : T.faint, fontWeight: 700 } }, done ? '✓' : '○')
+        const line = (done) => ({ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, lineHeight: 1.5, color: done ? T.faint : T.text2, minWidth: 0 })
+        const canTry = props.canPrompt && props.hasFlight
+        const hint = props.note || (canTry ? t('onboard.tryHint', { name: props.flightName }) : props.hasFlight ? t('onboard.noPrompt') : t('onboard.noSession'))
+        return h(
+          'div',
+          {
+            className: 'twr-onboard',
+            style: {
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+              margin: '9px 12px 0',
+              padding: '10px 10px 10px 11px',
+              borderRadius: 10,
+              border: '1px solid color-mix(in srgb, ' + T.brand + ' 30%, ' + T.border + ')',
+              background: 'color-mix(in srgb, ' + T.brand + ' 5%, ' + T.surface + ')',
+            },
+          },
+          h(
+            'div',
+            { style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 } },
+            h(Glyph, { size: 14 }),
+            h('span', { style: { fontWeight: 600, color: T.text } }, t('onboard.title')),
+            h('span', { style: { flex: 1 } }),
+            h(
+              'button',
+              { type: 'button', className: 'twr-btn twr-btn--ghost twr-mini', style: { height: 18, padding: '0 6px' }, onClick: props.onDismiss },
+              t('onboard.dismiss'),
+            ),
+          ),
+          h(
+            'div',
+            { style: line(props.steps.one) },
+            mark(props.steps.one),
+            h('span', { style: { flex: 1, minWidth: 0 } }, t('onboard.step1')),
+            canTry
+              ? h(Button, { tone: 'accent', disabled: props.busy, onClick: props.onTry }, props.busy ? t('onboard.trying') : t('onboard.try'))
+              : null,
+            h(
+              Button,
+              { tone: 'ghost', onClick: () => props.onCopy('onboard', t('onboard.trialPrompt')) },
+              props.copied === 'onboard' ? t('onboard.copied') : t('onboard.copy'),
+            ),
+          ),
+          h('div', { style: { fontSize: 10, lineHeight: 1.5, color: props.note ? T.text2 : T.faint, paddingLeft: 20 } }, hint),
+          h('div', { style: line(props.steps.two) }, mark(props.steps.two), h('span', null, t('onboard.step2'))),
+          h('div', { style: line(props.steps.three) }, mark(props.steps.three), h('span', null, t('onboard.step3'))),
+        )
+      }
+
       function PanelBody(props) {
         const snapshot = useSnapshot()
         const action = useAction()
@@ -1891,6 +2187,12 @@ window.__ModuleLoader__.load({
         const allSchedules = snapshot.schedules || []
         const [scope, setScope] = React.useState('all')
         const [snooze, setSnooze] = React.useState(readSnooze)
+        const [mute, setMute] = React.useState(readMuteMap)
+        const [ignored, setIgnored] = React.useState(readIgnoredMap)
+        const [groupOpen, setGroupOpen] = React.useState({})
+        const [onboard, setOnboard] = React.useState(readOnboard)
+        const [trialBusy, setTrialBusy] = React.useState(false)
+        const [trialNote, setTrialNote] = React.useState('')
         const [copied, setCopied] = React.useState('')
         const [density, setDensity] = React.useState(readDensity)
         const [sections, setSections] = React.useState(readSections)
@@ -2083,18 +2385,14 @@ window.__ModuleLoader__.load({
             ? allSchedules.filter((entry) => entry.targetSessionId === ownSession)
             : allSchedules
 
-        const snoozeMap = {}
-        for (const key of Object.keys(snooze)) {
-          const until = Number(snooze[key])
-          if (Number.isFinite(until) && until > now) snoozeMap[key] = until
-        }
         const rawAttention = (snapshot.attention || []).filter(
           (item) => activeScope !== 'mine' || item.sessionId === ownSession,
         )
-        const attention = rawAttention
-          .filter((item) => !snoozeMap[attentionKey(item)])
-          .filter((item) => hit([item.label, item.title, item.detail]))
-        const snoozedCount = rawAttention.length - attention.length
+        const liveIgnored = pruneIgnored(ignored, snapshot.attention || [])
+        // 降噪：静音会话 / 忽略本次 / 稍后窗口 里的条目都不出现在「需要你」里（与通知同一口径）
+        const decibel = filterAttention(rawAttention, { snooze, mute, ignored: liveIgnored, now })
+        const attention = decibel.items.filter((item) => hit([item.label, item.title, item.detail]))
+        const hiddenCount = decibel.snoozed + decibel.ignored + decibel.muted
 
         const goalBySession = {}
         for (const flight of allFlights) goalBySession[flight.sessionId] = flight.goal
@@ -2123,6 +2421,55 @@ window.__ModuleLoader__.load({
         function restoreSnoozed() {
           setSnooze({})
           writeSnooze({})
+          setIgnored({})
+          writeLocalMap(IGNORED_KEY, {})
+          setMute({})
+          writeLocalMap(MUTE_KEY, {})
+        }
+
+        function ignoreItem(item) {
+          const next = Object.assign({}, pruneIgnored(ignored, snapshot.attention || []), { [attentionKeyOf(item)]: now })
+          setIgnored(next)
+          writeLocalMap(IGNORED_KEY, next)
+        }
+
+        function muteItem(item) {
+          const next = Object.assign({}, mute, { [item.sessionId]: now + MUTE_MS })
+          setMute(next)
+          writeLocalMap(MUTE_KEY, next)
+        }
+
+        function markOnboard(patch) {
+          setOnboard((prev) => {
+            const next = Object.assign({}, prev, patch)
+            writeOnboard(next)
+            return next
+          })
+        }
+
+        // ---- 首次上手：三步进度 + 「试一次」 ----
+        const trialFlight = (ownSession && allFlights.find((flight) => flight.sessionId === ownSession)) || allFlights[0] || null
+        const trialName = trialFlight ? String(trialFlight.cwdName || trialFlight.label || trialFlight.sessionId) : ''
+        const canPrompt = Boolean(snapshot.caps && snapshot.caps.prompt)
+        const stepOneDone = Boolean(onboard.sent) || (snapshot.attention || []).some((item) => item && item.code === 'job.failed') || allFlights.some((flight) => (flight.jobs || []).length > 0)
+        const stepTwoDone = Boolean(onboard.takeover)
+        const stepThreeDone = Boolean(onboard.report)
+        const onboardVisible = !onboard.dismissed && !(stepOneDone && stepTwoDone && stepThreeDone)
+
+        async function runTrial() {
+          if (!trialFlight || !canPrompt || trialBusy) return
+          setTrialNote('')
+          setTrialBusy(true)
+          const ok = await action.run('onboard:' + trialFlight.sessionId, {
+            action: 'session.prompt',
+            sessionId: trialFlight.sessionId,
+            text: t('onboard.trialPrompt'),
+          })
+          setTrialBusy(false)
+          if (ok) {
+            markOnboard({ sent: true })
+            setTrialNote(t('onboard.sent', { name: trialName }))
+          }
         }
 
         async function toggleLog(row) {
@@ -2295,6 +2642,13 @@ window.__ModuleLoader__.load({
               markdown: String(data.markdown || ''),
               generatedAt: Number(data.generatedAt) || Date.now(),
             }
+            // 报告成功生成过一次 → 上手第三步完成（只写本机一个布尔）
+            setOnboard((prev) => {
+              if (prev.report) return prev
+              const next = Object.assign({}, prev, { report: true })
+              writeOnboard(next)
+              return next
+            })
             setReport((prev) =>
               Object.assign({}, prev, {
                 loading: false,
@@ -2490,6 +2844,81 @@ window.__ModuleLoader__.load({
         const policyWarn = Array.isArray(snapshot.policyWarnings) ? snapshot.policyWarnings : []
         const degraded = missingCaps.length > 0 || policyWarn.length > 0
         const loading = snapshot.loading && !snapshot.at
+
+        // ---- 值班自检：宿主能力位 / 事件流 / 审计 / 通知 / 提示音 / 策略 / 取数，一眼看出「为什么没提醒我」 ----
+        const selfcheckExpanded = sectionOpen('selfcheck', degraded)
+        const notifySupported = typeof Notification !== 'undefined'
+        const notifyPermission = notifySupported ? Notification.permission : 'unsupported'
+        const streamInfo = snapshot.stream && typeof snapshot.stream === 'object' ? snapshot.stream : null
+        const streamLastAt = Number(streamInfo && streamInfo.lastAt) || 0
+        const selfRows = [
+          {
+            key: 'caps',
+            tone: missingCaps.length > 0 ? 'warn' : 'ok',
+            label: t('selfcheck.caps'),
+            value: !caps
+              ? t('selfcheck.noCaps')
+              : missingCaps.length > 0
+                ? t('selfcheck.capsMissing', { names: missingCaps.map((key) => t('cap.' + key)).join('、') })
+                : t('selfcheck.capsOk', { ok: Object.keys(caps).length, total: Object.keys(caps).length }),
+          },
+          {
+            key: 'stream',
+            tone: streamLastAt > 0 ? 'ok' : 'warn',
+            label: t('selfcheck.stream'),
+            value: streamLastAt > 0 ? t('selfcheck.streamOk', { when: formatElapsed(streamLastAt, now) }) : t('selfcheck.streamNone'),
+          },
+          {
+            key: 'audit',
+            tone: audit.error ? 'warn' : audit.loaded && audit.enabled ? 'ok' : 'none',
+            label: t('selfcheck.audit'),
+            value: audit.error
+              ? t('selfcheck.pollErr', { err: audit.error })
+              : audit.loaded
+                ? audit.enabled
+                  ? t('selfcheck.auditOn', { n: audit.count })
+                  : t('selfcheck.auditOff')
+                : '…',
+          },
+          {
+            key: 'notify',
+            tone: notifyOn && notifyPermission === 'granted' ? 'ok' : notifyPermission === 'denied' ? 'warn' : 'none',
+            label: t('selfcheck.notify'),
+            value:
+              notifyPermission === 'denied'
+                ? t('selfcheck.notifyBlocked')
+                : notifyPermission === 'unsupported'
+                  ? t('selfcheck.notifyUnsupported')
+                  : notifyOn && notifyPermission === 'granted'
+                    ? t('selfcheck.notifyOn')
+                    : t('selfcheck.notifyOff'),
+          },
+          {
+            key: 'sound',
+            tone: soundOn ? 'ok' : 'none',
+            label: t('selfcheck.sound'),
+            value: soundOn ? t('selfcheck.soundOn') : t('selfcheck.soundOff'),
+          },
+          {
+            key: 'policy',
+            tone: policyWarn.length > 0 ? 'warn' : 'ok',
+            label: t('selfcheck.policy'),
+            value: policyWarn.length > 0 ? t('selfcheck.policyWarn', { n: policyWarn.length }) : t('selfcheck.policyOk'),
+          },
+          {
+            key: 'poll',
+            tone: snapshot.ok ? 'ok' : 'bad',
+            label: t('selfcheck.poll'),
+            value: snapshot.ok
+              ? t('selfcheck.pollOk', { time: snapshot.at ? formatClock(snapshot.at) : '—' })
+              : t('selfcheck.pollErr', { err: snapshot.error || '—' }),
+          },
+        ]
+        const selfIssues = selfRows.filter((row) => row.tone === 'warn' || row.tone === 'bad').length
+
+        React.useEffect(() => {
+          if (selfcheckExpanded && !audit.loaded && !audit.loading) loadAudit(false)
+        }, [selfcheckExpanded, audit.loaded, audit.loading, loadAudit])
         const banner = action.error || (!snapshot.ok && snapshot.error ? snapshot.error : '')
 
         const statItems = [
@@ -2709,12 +3138,29 @@ window.__ModuleLoader__.load({
                   )
                 : null,
 
+              // ⓪ 首次上手（三步卡片，做完或点「不再提示」后不再出现）
+              onboardVisible
+                ? h(OnboardingCard, {
+                    t,
+                    steps: { one: stepOneDone, two: stepTwoDone, three: stepThreeDone },
+                    flightName: trialName,
+                    canPrompt,
+                    hasFlight: Boolean(trialFlight),
+                    busy: trialBusy,
+                    note: trialNote,
+                    copied,
+                    onTry: runTrial,
+                    onCopy,
+                    onDismiss: () => markOnboard({ dismissed: true }),
+                  })
+                : null,
+
               loading
                 ? h('div', { style: { padding: '14px 12px' } }, h(Skeleton, null))
                 : null,
 
-              // ① 需要你
-              attention.length > 0
+              // ① 需要你（全部被收起时区块仍在，否则「已收起 N · 恢复」入口会跟着消失——0.12.16 真机逮到过）
+              attention.length > 0 || hiddenCount > 0
                 ? h(
                     Section,
                     {
@@ -2722,33 +3168,60 @@ window.__ModuleLoader__.load({
                       count: attention.length,
                       kind: 'attention',
                       trailing:
-                        snoozedCount > 0
+                        hiddenCount > 0
                           ? h(
                               'button',
                               {
                                 type: 'button',
                                 className: 'twr-btn twr-btn--ghost',
                                 style: { height: 18, padding: '0 6px', fontSize: 10 },
+                                title: t('snooze.hiddenHint'),
                                 onClick: restoreSnoozed,
                               },
-                              t('snooze.note', { n: snoozedCount }),
+                              t('snooze.hidden', { n: hiddenCount }),
                             )
                           : null,
                     },
-                    attention.map((item, index) =>
-                      h(AttentionItem, {
-                        key: attentionKey(item) + ':' + index,
-                        item,
-                        now,
-                        action,
-                        onOpen: openSession,
-                        onSnooze: snoozeItem,
-                        goal: goalBySession[item.sessionId],
-                        armed,
-                        requestConfirm,
-                        canPrompt: Boolean(snapshot.caps && snapshot.caps.prompt),
-                      }),
-                    ),
+                    // 同会话多条合并：默认只露第一条，其余折在「同一会话还有 N 条」后面，不刷屏
+                    attention.length === 0
+                      ? h('div', { style: { fontSize: 10.5, lineHeight: 1.5, color: T.faint, padding: '2px 1px' } }, t('empty.attention'))
+                      : groupAttention(attention).map((group) => {
+                      const open = Boolean(groupOpen[group.sessionId])
+                      const rest = group.items.length - 1
+                      const shownItems = open || rest <= 0 ? group.items : group.items.slice(0, 1)
+                      return h(
+                        React.Fragment,
+                        { key: 'ag:' + group.sessionId },
+                        shownItems.map((item, index) =>
+                          h(AttentionItem, {
+                            key: attentionKey(item) + ':' + index,
+                            item,
+                            now,
+                            action,
+                            onOpen: openSession,
+                            onSnooze: snoozeItem,
+                            onIgnore: ignoreItem,
+                            onMute: muteItem,
+                            onTakenOver: () => markOnboard({ takeover: true }),
+                            goal: goalBySession[item.sessionId],
+                            armed,
+                            requestConfirm,
+                            canPrompt: Boolean(snapshot.caps && snapshot.caps.prompt),
+                          }),
+                        ),
+                        rest > 0
+                          ? h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'twr-btn twr-btn--ghost twr-more',
+                                onClick: () => setGroupOpen((prev) => Object.assign({}, prev, { [group.sessionId]: !open })),
+                              },
+                              open ? t('attention.less') : t('attention.more', { n: rest }),
+                            )
+                          : null,
+                      )
+                    }),
                   )
                 : null,
 
@@ -2767,7 +3240,9 @@ window.__ModuleLoader__.load({
                 flights.length === 0
                   ? loading
                     ? null
-                    : h(EmptyGuide, { t, onCopy, copied })
+                    : onboardVisible
+                      ? null
+                      : h(EmptyGuide, { t, onCopy, copied })
                   : h(
                       'div',
                       null,
@@ -3426,6 +3901,51 @@ window.__ModuleLoader__.load({
                 : null,
             ),
 
+            // ⑧ 值班自检：只看本机状态；出问题时先看这里
+            h(
+              Section,
+              {
+                title: t('section.selfcheck'),
+                count: selfIssues,
+                kind: 'recent',
+                trailing: h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'twr-plus',
+                    title: selfcheckExpanded ? t('act.collapse') : t('act.expand'),
+                    onClick: () => toggleSection('selfcheck', degraded),
+                  },
+                  selfcheckExpanded ? '−' : '+',
+                ),
+              },
+              selfcheckExpanded
+                ? h(
+                    'div',
+                    { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+                    selfRows.map((row) =>
+                      h(
+                        'div',
+                        { key: row.key, style: { display: 'flex', alignItems: 'flex-start', gap: 6, fontSize: 10.5, lineHeight: 1.5 } },
+                        h('span', {
+                          style: {
+                            width: 6,
+                            height: 6,
+                            borderRadius: 999,
+                            flex: '0 0 auto',
+                            marginTop: 5,
+                            background: row.tone === 'ok' ? T.ok : row.tone === 'bad' ? T.bad : row.tone === 'warn' ? T.warn : T.border,
+                          },
+                        }),
+                        h('span', { style: { color: T.text2, minWidth: 62, flex: '0 0 auto' } }, row.label),
+                        h('span', { style: { color: row.tone === 'bad' ? T.bad : row.tone === 'warn' ? T.warn : T.muted, minWidth: 0, wordBreak: 'break-word' } }, row.value),
+                      ),
+                    ),
+                    h('div', { style: { fontSize: 9.5, color: T.faint, lineHeight: 1.5 } }, t('selfcheck.note')),
+                  )
+                : null,
+            ),
+
             // 页脚
             h(
               'div',
@@ -3581,8 +4101,11 @@ window.__ModuleLoader__.load({
           if (!notifyOn) return
           if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
           if (typeof document !== 'undefined' && typeof document.hasFocus === 'function' && document.hasFocus()) return
+          const now = Date.now()
+          // 降噪口径与面板一致：被静音 / 忽略 / 稍后的条目不弹通知
+          const audible = audibleAttention(snapshot.attention, now)
           const seen = pruneSeen(readNotified(), snapshot.attention)
-          const fresh = notificationCandidates(snapshot.attention, seen, Date.now(), !snapshot.policy || snapshot.policy.notifyOnlyUrgent !== false)
+          const fresh = notificationCandidates(audible, seen, now, !snapshot.policy || snapshot.policy.notifyOnlyUrgent !== false)
           if (fresh.length === 0) return
           for (const row of fresh) {
             if (notifiedNow.has(row.key)) continue
@@ -3762,7 +4285,7 @@ window.__ModuleLoader__.load({
       inject: ['sidebarRightTabs'],
       apply,
       // 仅供离线测试使用：不参与宿主装配。
-      __test: { makePanel, makeTitle, makeEntry, makeT, createStore, notificationCandidates, pruneSeen, groupFlights, renderReportMarkdown },
+      __test: { makePanel, makeTitle, makeEntry, makeT, createStore, notificationCandidates, pruneSeen, groupFlights, renderReportMarkdown, attentionKeyOf, filterAttention, groupAttention, pruneIgnored, audibleAttention, readOnboard, writeOnboard, MUTE_MS },
     }
   },
 })

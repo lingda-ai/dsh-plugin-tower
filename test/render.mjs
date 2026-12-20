@@ -345,8 +345,34 @@ assert(joined.indexOf('已复制路径') < 0, '未点击时不显示复制提示
 assert(joined.indexOf('接手') >= 0, '待处置项渲染出「接手」入口')
 assert(joined.indexOf('发送') < 0, '未点接手时不显示内联发送框')
 assert(propBag.some((p) => typeof p.title === 'string' && p.title.indexOf('直接给这个会话发一句指令') >= 0), '接手按钮带说明提示')
+// 0.12.16：首次上手卡片 / 降噪按钮 / 同会话合并 / 值班自检
+assert(joined.indexOf('三步看懂塔台') >= 0, '首次（三步未做完）渲染出上手卡片')
+assert(joined.indexOf('试一次') >= 0, '有活会话且宿主能发指令时渲染「试一次」')
+assert(joined.indexOf('忽略本次') >= 0 && joined.indexOf('静音 1 小时') >= 0, '每条待处置渲染「忽略本次」「静音 1 小时」')
+assert(joined.indexOf('同一会话还有 1 条') >= 0, '同一会话的两条待处置默认合并成一条 + 折叠计数')
+assert(joined.indexOf('值班自检') >= 0, '渲染出「值班自检」分区')
 
-// 空快照也要能渲染（新装用户第一眼）
+// 全部待处置都被收起时：「需要你」区块仍在并保留恢复入口（0.12.16 真机逮到过区块整个消失、收起后没法恢复）
+const ignoredAll = {}
+for (const item of snapshot.attention) ignoredAll[mod.__test.attentionKeyOf(item)] = now
+fakeWindow.localStorage.setItem('dsh-tower.ignored.v1', JSON.stringify(ignoredAll))
+const HiddenPanel = mod.__test.makePanel({ get: () => null }, t, fakeStore)
+text.length = 0
+elementCount = 0
+let hiddenThrew = null
+try {
+  walk(HiddenPanel({ sessionId: 'session-a' }))
+} catch (error) {
+  hiddenThrew = error
+}
+const hiddenJoined = text.join('|')
+assert(hiddenThrew === null, '全部收起时渲染不抛异常' + (hiddenThrew ? '（' + hiddenThrew.message + '）' : ''))
+assert(hiddenJoined.indexOf('已收起 ' + snapshot.attention.length + ' · 恢复') >= 0, '全部收起后仍保留「已收起 N · 恢复」入口')
+assert(hiddenJoined.indexOf('没有需要你判断的事') >= 0, '全部收起后区块内写明当前没有待处置')
+assert(hiddenJoined.indexOf('忽略本次') < 0, '被收起的条目不渲染动作按钮')
+fakeWindow.localStorage.store.delete('dsh-tower.ignored.v1')
+
+// 空快照也要能渲染（新装用户第一眼）：全新 = 先看到「三步看懂塔台」
 const emptyStore = {
   get: () => ({ ok: true, loading: false, error: '', at: now, counts: { live: 0, running: 0, urgent: 0, jobs: 0, schedules: 0 }, attention: [], flights: [], schedules: [] }),
   subscribe: () => () => {},
@@ -364,8 +390,19 @@ try {
 }
 const emptyJoined = text.join('|')
 assert(emptyThrew === null, '空快照渲染不抛异常' + (emptyThrew ? '（' + emptyThrew.message + '）' : ''))
-assert(emptyJoined.indexOf('塔台安静') >= 0, '空态渲染出标题')
-assert(emptyJoined.indexOf('给这件事建一个目标') >= 0, '空态渲染出起手式')
+assert(emptyJoined.indexOf('三步看懂塔台') >= 0, '全新用户空态先看到「三步看懂塔台」')
+assert(emptyJoined.indexOf('先在左侧打开或新建一个会话') >= 0, '没有活会话时引导去开会话，而不是给一个点不动的按钮')
+assert(emptyJoined.indexOf('给这件事建一个目标') < 0, '上手卡片在时不重复渲染空态起手式')
+
+// 点过「不再提示」后：回到原来的空态起手式
+fakeWindow.localStorage.setItem('dsh-tower.onboard.v1', JSON.stringify({ dismissed: true, sent: false, takeover: false, report: false }))
+text.length = 0
+walk(EmptyPanel({ sessionId: 'session-a' }))
+const emptyJoined2 = text.join('|')
+assert(emptyJoined2.indexOf('三步看懂塔台') < 0, '点过「不再提示」后不再出现上手卡片')
+assert(emptyJoined2.indexOf('塔台安静') >= 0, '空态渲染出标题')
+assert(emptyJoined2.indexOf('给这件事建一个目标') >= 0, '空态渲染出起手式')
+fakeWindow.localStorage.store.delete('dsh-tower.onboard.v1')
 
 // 降级场景：宿主缺 schedule / jobs
 const degradedStore = {
@@ -377,6 +414,7 @@ const degradedStore = {
 const DegradedPanel = mod.__test.makePanel({ get: () => null }, t, degradedStore)
 text.length = 0
 elementCount = 0
+propBag.length = 0
 let degradedThrew = null
 try {
   walk(DegradedPanel({ sessionId: 'session-a' }))
@@ -386,6 +424,9 @@ try {
 const degradedJoined = text.join('|')
 assert(degradedThrew === null, '降级快照渲染不抛异常' + (degradedThrew ? '（' + degradedThrew.message + '）' : ''))
 assert(degradedJoined.indexOf('3 项不可用') >= 0, '页脚显示降级项数')
-assert(degradedJoined.indexOf('接手') < 0, '宿主没有 sessionController.prompt 时不渲染「接手」')
+assert(!propBag.some((p) => typeof p.title === 'string' && p.title.indexOf('直接给这个会话发一句指令') >= 0), '宿主没有 sessionController.prompt 时不给「接手」按钮')
+assert(degradedJoined.indexOf('值班自检') >= 0 && degradedJoined.indexOf('缺：') >= 0, '降级时值班自检自动展开并写明缺哪项')
+assert(degradedJoined.indexOf('未开') >= 0, '值班自检写明通知未开')
+assert(degradedJoined.indexOf('当前宿主不支持从面板发指令') >= 0, '缺发指令能力时上手卡片改为「复制指令」说明')
 
 console.log(process.exitCode ? '\nRENDER FAILED' : '\nRENDER PASSED')

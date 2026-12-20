@@ -45,6 +45,7 @@ const payload = {
   flights: [{ sessionId: 's1', cwdName: 'workspace', running: true, jobs: [], outputs: [] }],
   schedules: [{ id: 'sched-1', title: '每日站会纪要', status: 'active' }],
   recent: [{ at: 1797000000000, verb: 'prompt', sessionId: 's1', label: '继续推进', outcome: 'queue' }],
+  stream: { seen: 42, lastAt: 1796999990000, lastType: 'job/settled' },
 }
 
 const requested = []
@@ -67,6 +68,7 @@ assert(s.schedules.length === 1, '完整快照带定时')
 assert(s.recent.length === 1 && s.recent[0].verb === 'prompt', 'state 带最近处置')
 assert(s.attention[0].prompt.indexOf('我暂时不在') === 0, '待处置项的建议指令原样进入 state')
 assert(requested[requested.length - 1] === '/dsh-tower/api', '完整模式请求全量快照')
+assert(s.stream && s.stream.seen === 42 && s.stream.lastAt === 1796999990000, 'state 带事件流状态（值班自检要显示「最近事件多久前」）')
 
 // 轻量包（只有入口按钮在看）：保留上一轮的 flights/recent，不把面板刷空
 store.wantFull(false)
@@ -75,6 +77,7 @@ s = store.get()
 assert(requested[requested.length - 1] === '/dsh-tower/api?counts=1', '轻量模式请求 counts=1')
 assert(s.flights.length === 1 && s.recent.length === 1, '轻量刷新不清空已有航班与最近处置')
 assert(s.caps && s.caps.prompt === true, '轻量刷新仍保留 caps')
+assert(s.stream && s.stream.seen === 42, '轻量刷新仍带事件流状态')
 
 // 后端报错时如实进 error，不假装有数据
 globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => ({ ok: false, error: 'boom' }) })
