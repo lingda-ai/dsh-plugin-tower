@@ -262,7 +262,7 @@ window.__ModuleLoader__.load({
         'selfcheck.notifyBlocked': '权限被拒绝（在浏览器站点设置里改）',
         'selfcheck.notifyUnsupported': '当前环境不支持',
         'selfcheck.sound': '提示音',
-        'selfcheck.soundOn': '已开（urgent 三连音 / waiting 双音）',
+        'selfcheck.soundOn': '已开（紧急三连音 / 等待双音）',
         'selfcheck.soundOff': '已关',
         'selfcheck.policy': '策略',
         'selfcheck.policyOk': '无警告',
@@ -271,6 +271,11 @@ window.__ModuleLoader__.load({
         'selfcheck.pollOk': '上次 {time} · 正常',
         'selfcheck.pollErr': '上次失败：{err}',
         'selfcheck.note': '只看本机状态 · 不发外网请求 · 有异常先看这里',
+        'time.ago': '{d}前',
+        'flight.unnamed': '未命名工作区',
+        'flights.groupCount': '{n} 个',
+        'list.sep': '、',
+        'punct.colon': '：',
         'foot.note': '本机只读快照 · 动作只在你点击后生效',
         'foot.at': '更新于 {time}',
         'err.title': '取数失败',
@@ -478,7 +483,7 @@ window.__ModuleLoader__.load({
         'onboard.title': 'Tower in 3 steps (about a minute)',
         'onboard.dismiss': 'Do not show again',
         'onboard.step1': 'Have a session run a background command that fails',
-        'onboard.step2': 'The failure shows up in "Needs you": press 接手 and send',
+        'onboard.step2': 'The failure shows up in "Needs you": press "Take over" and send',
         'onboard.step3': 'Open "Shift report" for a one-page handoff',
         'onboard.try': 'Try it',
         'onboard.trying': 'Sending…',
@@ -517,6 +522,11 @@ window.__ModuleLoader__.load({
         'selfcheck.pollOk': 'last {time} · ok',
         'selfcheck.pollErr': 'last failed: {err}',
         'selfcheck.note': 'Local state only · no outbound requests · look here first when something seems off',
+        'time.ago': '{d} ago',
+        'flight.unnamed': 'Unnamed workspace',
+        'flights.groupCount': '{n}',
+        'list.sep': ', ',
+        'punct.colon': ': ',
         'foot.note': 'Local read-only snapshot · actions apply only when you click',
         'foot.at': 'updated {time}',
         'err.title': 'Snapshot unavailable',
@@ -1192,7 +1202,7 @@ window.__ModuleLoader__.load({
     function groupFlights(flights, sortMode, urgentSessions) {
       const groups = new Map()
       for (const flight of flights || []) {
-        const name = flight.cwdName || '未命名工作区'
+        const name = flight.cwdName || ''
         if (!groups.has(name)) groups.set(name, [])
         groups.get(name).push(flight)
       }
@@ -2039,7 +2049,7 @@ window.__ModuleLoader__.load({
             h('span', { style: { color: T.text, fontWeight: 600, whiteSpace: 'nowrap' } }, item.label),
             h('span', { className: 'twr-ellipsis', style: { color: T.text2, minWidth: 0 } }, item.title),
             h('span', { style: { flex: 1 } }),
-            h('span', { className: 'twr-num', style: { color: T.faint, fontSize: 10 } }, formatElapsed(item.at, props.now) + '前'),
+            h('span', { className: 'twr-num', style: { color: T.faint, fontSize: 10 } }, t('time.ago', { d: formatElapsed(item.at, props.now) })),
           ),
           item.detail
             ? h('div', { className: 'twr-clamp2', style: { fontSize: 10.5, lineHeight: 1.55, color: T.muted } }, item.detail)
@@ -2363,8 +2373,8 @@ window.__ModuleLoader__.load({
                   className: 'twr-group',
                   onClick: () => updateView({ collapsed: Object.assign({}, view.collapsed, { [group.name]: !collapsed }) }),
                 },
-                h('span', { className: 'twr-group__name' }, group.name),
-                h('span', { className: 'twr-group__meta' }, String(group.flights.length) + ' 个'),
+                h('span', { className: 'twr-group__name' }, group.name || t('flight.unnamed')),
+                h('span', { className: 'twr-group__meta' }, t('flights.groupCount', { n: group.flights.length })),
                 group.urgent > 0 ? h('span', { className: 'twr-group__urgent' }, String(group.urgent)) : null,
                 h('span', { className: 'twr-group__chev' }, collapsed ? '\u25B8' : '\u25BE'),
               ),
@@ -2859,7 +2869,7 @@ window.__ModuleLoader__.load({
             value: !caps
               ? t('selfcheck.noCaps')
               : missingCaps.length > 0
-                ? t('selfcheck.capsMissing', { names: missingCaps.map((key) => t('cap.' + key)).join('、') })
+                ? t('selfcheck.capsMissing', { names: missingCaps.map((key) => t('cap.' + key)).join(t('list.sep')) })
                 : t('selfcheck.capsOk', { ok: Object.keys(caps).length, total: Object.keys(caps).length }),
           },
           {
@@ -3563,7 +3573,7 @@ window.__ModuleLoader__.load({
                           )
                         : null,
                       audit.error
-                        ? h('div', { style: { fontSize: 10, color: T.bad } }, t('audit.failed') + '：' + audit.error)
+                        ? h('div', { style: { fontSize: 10, color: T.bad } }, t('audit.failed') + t('punct.colon') + audit.error)
                         : null,
                       h('div', { style: { fontSize: 9, color: T.faint, wordBreak: 'break-all' } }, audit.path || ''),
                       h('div', { style: { fontSize: 9.5, color: T.faint, lineHeight: 1.5 } }, t('audit.note')),
@@ -3606,7 +3616,7 @@ window.__ModuleLoader__.load({
                 ? history.loading
                   ? h('div', { style: { padding: '2px 0' } }, h(Skeleton, null))
                   : history.error
-                    ? h('div', { style: { fontSize: 10.5, color: T.bad, lineHeight: 1.5 } }, t('history.failed') + '：' + history.error)
+                    ? h('div', { style: { fontSize: 10.5, color: T.bad, lineHeight: 1.5 } }, t('history.failed') + t('punct.colon') + history.error)
                     : history.rows.length === 0
                       ? h(EmptyLine, null, t('history.empty'))
                       : history.rows.map((row) =>
@@ -3766,7 +3776,7 @@ window.__ModuleLoader__.load({
                 ? closed.loading
                   ? h('div', { style: { padding: '2px 0' } }, h(Skeleton, null))
                   : closed.error
-                    ? h('div', { style: { fontSize: 10.5, color: T.bad, lineHeight: 1.5 } }, t('closed.failed') + '：' + closed.error)
+                    ? h('div', { style: { fontSize: 10.5, color: T.bad, lineHeight: 1.5 } }, t('closed.failed') + t('punct.colon') + closed.error)
                     : closed.rows.length === 0
                       ? h(EmptyLine, null, t('closed.empty'))
                       : closed.rows.map((row) =>
@@ -3850,7 +3860,7 @@ window.__ModuleLoader__.load({
                 ? report.loading && !report.loaded
                   ? h('div', { style: { padding: '2px 0' } }, h(Skeleton, null))
                   : report.error
-                    ? h('div', { style: { fontSize: 10.5, color: T.bad, lineHeight: 1.5 } }, t('report.failed') + '：' + report.error)
+                    ? h('div', { style: { fontSize: 10.5, color: T.bad, lineHeight: 1.5 } }, t('report.failed') + t('punct.colon') + report.error)
                     : h(
                         'div',
                         { style: { display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 } },
