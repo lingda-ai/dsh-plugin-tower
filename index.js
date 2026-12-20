@@ -237,7 +237,9 @@ function readJobsFromEvents(events) {
       }),
     )
   }
-  return Array.from(byId.values())
+  return Array.from(byId.values()).map((job) =>
+    job.status === 'completed' && isJobFailure(job) ? Object.assign({}, job, { status: 'failed' }) : job,
+  )
 }
 
 /**
@@ -571,7 +573,11 @@ function questionTextOf(args) {
   if (!parsed || typeof parsed !== 'object') return ''
   const first = Array.isArray(parsed.questions) ? parsed.questions[0] : null
   const candidate =
-    (first && (first.question || first.text || first.prompt)) || parsed.question || parsed.text || parsed.prompt
+    (first && (first.question || first.text || first.prompt || first.title || first.label || first.header)) ||
+    parsed.question ||
+    parsed.text ||
+    parsed.prompt ||
+    parsed.title
   return text(String(candidate || ''), 200)
 }
 
@@ -587,8 +593,10 @@ function noteSessionEvent(sessionId, event) {
 
   const callId = String((payload && payload.callId) || '')
   if (type === 'tool/call') {
+    // 宿主真实事件的参数键是 `arguments`（JSON 字符串），测试/旧形态里有 `args` —— 两种都认。
     if (payload && payload.name === 'ask_user_question' && callId.length > 0 && id.length > 0) {
-      pendingQuestions.set(callId, { sessionId: id, at: Date.now(), summary: questionTextOf(payload.args) })
+      const rawArgs = payload.args !== undefined ? payload.args : payload.arguments !== undefined ? payload.arguments : payload.input
+      pendingQuestions.set(callId, { sessionId: id, at: Date.now(), summary: questionTextOf(rawArgs) })
     }
     return
   }
@@ -1041,7 +1049,7 @@ function buildReportHtmlDocument(markdown, meta) {
 // #endregion
 
 /** 报告是给人看的，不能漏出原始枚举。 */
-const VERB_LABELS = { pause: '暂停', resume: '继续', complete: '完成', kill: '终止', run: '立即执行', 'auto-pause': '自动暂停' }
+const VERB_LABELS = { pause: '暂停', resume: '继续', complete: '完成', kill: '终止', run: '立即执行', 'auto-pause': '自动暂停', prompt: '发指令', create: '建目标' }
 const JOB_LABELS = { completed: '已完成', killed: '已终止', failed: '失败', running: '运行中', stopping: '终止中' }
 const PHASE_LABELS = { active: '执行中', paused: '已暂停', blocked: '受阻', complete: '已完成' }
 
@@ -1068,6 +1076,58 @@ function dayOf(ms) {
 }
 
 /**
+ * 近 N 日（含今天）的作业收口趋势：按本地日期分桶，统计完成 / 失败 / 终止。
+ * 只读会话记录，不新增任何落盘文件；扫描范围与「作业历史」相同（最近 HISTORY_SCAN_SESSIONS 个会话），
+ * 所以它是「这段时间的活跃度」的保守下界，而不是全量账本。
+ */
+async function collectDailyActivity(ctx, now, days) {
+  const span = Math.max(1, Math.min(31, Number(days) || 7))
+  const persistence = service(ctx, 'sessionPersistence')
+  if (!persistence || typeof persistence.list !== 'function' || typeof persistence.open !== 'function') {
+    return { ok: false, error: '会话持久化服务不可用', days: [], total: 0, scanned: 0, readable: 0 }
+  }
+  const snaps = await persistence.list()
+  if (!Array.isArray(snaps)) return { ok: false, error: '会话列表不可用', days: [], total: 0, scanned: 0, readable: 0 }
+  const order = []
+  const buckets = new Map()
+  for (let i = span - 1; i >= 0; i -= 1) {
+    const key = dayOf(now - i * 86400000)
+    order.push(key)
+    buckets.set(key, { date: key, completed: 0, failed: 0, killed: 0, other: 0, total: 0 })
+  }
+  const earliest = new Date(now - (span - 1) * 86400000)
+  earliest.setHours(0, 0, 0, 0)
+  const since = earliest.getTime()
+  const candidates = [...snaps]
+    .sort((a, b) => (Number(b.header.createdAt) || 0) - (Number(a.header.createdAt) || 0))
+    .slice(0, HISTORY_SCAN_SESSIONS)
+  let scanned = 0
+  let readable = 0
+  for (const snap of candidates) {
+    scanned += 1
+    try {
+      const jobs = await scanSessionJobs(persistence, snap)
+      readable += 1
+      for (const job of jobs) {
+        if (!job.finishedAt || job.finishedAt < since || job.finishedAt > now + 60000) continue
+        const bucket = buckets.get(dayOf(job.finishedAt))
+        if (!bucket) continue
+        bucket.total += 1
+        if (job.status === 'completed') bucket.completed += 1
+        else if (job.status === 'failed') bucket.failed += 1
+        else if (job.status === 'killed') bucket.killed += 1
+        else bucket.other += 1
+      }
+    } catch {
+      /* 单个会话读不到就跳过，并在结论里如实标注 */
+    }
+  }
+  const rows = order.map((key) => buckets.get(key))
+  const total = rows.reduce((sum, row) => sum + row.total, 0)
+  return { ok: true, days: rows, total, scanned, readable }
+}
+
+/**
  * 把「现在 + 最近 N 小时」压成一份可交接的 Markdown。
  * 纯读：不改任何状态，不写盘（除非审计本身已开启）。缺服务时对应小节写「无」，不报错。
  */
@@ -1076,6 +1136,7 @@ async function buildShiftReport(ctx, hours) {
   const now = Date.now()
   const snapshot = await buildSnapshot(ctx, { lean: false })
   const history = await collectJobHistory(ctx, 20, spanHours * 3600000)
+  const trend = await collectDailyActivity(ctx, now, 7)
   const closed = await collectClosedGoals(ctx, 8)
   const audit = auditStatus()
   const verify = audit.enabled ? auditVerify() : null
@@ -1176,6 +1237,41 @@ async function buildShiftReport(ctx, hours) {
   }
   lines.push('')
 
+  lines.push('## 四、近 7 日趋势（后台作业收口）')
+  if (!trend.ok) {
+    lines.push('')
+    lines.push('- 无（' + oneLine(trend.error, 80) + '）')
+  } else if (trend.total === 0) {
+    lines.push('')
+    lines.push('- 最近 7 天没有已收口的后台作业（扫描了 ' + trend.scanned + ' 个会话）')
+  } else {
+    lines.push('')
+    const peak = Math.max(1, ...trend.days.map((row) => row.total))
+    const sum = { completed: 0, failed: 0, killed: 0 }
+    for (const row of trend.days) {
+      sum.completed += row.completed
+      sum.failed += row.failed
+      sum.killed += row.killed
+      const bar = row.total === 0 ? '·' : '▇'.repeat(Math.max(1, Math.round((row.total / peak) * 12)))
+      lines.push('- ' + row.date.slice(5) + '  ' + bar + ' ' + row.total + (row.failed > 0 ? '（失败 ' + row.failed + '）' : ''))
+    }
+    lines.push(
+      '- 合计 ' +
+        trend.total +
+        ' 条：完成 ' +
+        sum.completed +
+        ' · 失败 ' +
+        sum.failed +
+        ' · 终止 ' +
+        sum.killed +
+        ' · 单日峰值 ' +
+        peak +
+        (trend.readable < trend.scanned ? ' · ' + (trend.scanned - trend.readable) + ' 个会话读取失败' : ''),
+    )
+    lines.push('- 口径：按本地日期分桶 · 只统计会话记录里能读到的最近 ' + trend.scanned + ' 个会话 · 不写盘')
+  }
+  lines.push('')
+
   const ledger = readLedgerCosts(spanHours * 3600000, now)
   if (ledger.available && readPolicy().includeCost !== false) {
     lines.push('## 成本（来自账本）')
@@ -1201,7 +1297,7 @@ async function buildShiftReport(ctx, hours) {
     lines.push('')
   }
 
-  lines.push('## 四、产出（最近写入 / 交付的文件）')
+  lines.push('## 五、产出（最近写入 / 交付的文件）')
   const outputRows = []
   for (const flight of snapshot.flights || []) {
     for (const out of flight.outputs || []) outputRows.push({ flight, out })
@@ -1229,7 +1325,7 @@ async function buildShiftReport(ctx, hours) {
   }
   lines.push('')
 
-  lines.push('## 五、后台作业（最近 ' + spanHours + ' 小时，已收口）')
+  lines.push('## 六、后台作业（最近 ' + spanHours + ' 小时，已收口）')
   if (!history.ok || history.jobs.length === 0) {
     lines.push('')
     lines.push('- 无' + (history.ok ? '' : '（' + oneLine(history.error, 80) + '）'))
@@ -1272,7 +1368,7 @@ async function buildShiftReport(ctx, hours) {
   }
   lines.push('')
 
-  lines.push('## 六、已收场会话（带目标的）')
+  lines.push('## 七、已收场会话（带目标的）')
   if (!closed.ok || closed.closed.length === 0) {
     lines.push('')
     lines.push('- 无' + (closed.ok ? '' : '（' + oneLine(closed.error, 80) + '）'))
@@ -1287,7 +1383,7 @@ async function buildShiftReport(ctx, hours) {
   }
   lines.push('')
 
-  lines.push('## 七、审计')
+  lines.push('## 八、审计')
   lines.push('')
   if (!audit.enabled) {
     lines.push('- 未开启（本地审计默认关闭）')
@@ -1333,6 +1429,8 @@ function collectCapabilities(ctx) {
     schedule: hasMethods(ctx, 'schedule', ['catalog']),
     sessions: hasMethods(ctx, 'sessions', ['get']),
     history: hasMethods(ctx, 'sessionPersistence', ['list', 'open']),
+    // 从塔台向会话发一条指令（「接手」）：走宿主公开的 sessionController.prompt，不直接碰 agent 内部对象
+    prompt: hasMethods(ctx, 'sessionController', ['prompt']),
   }
 }
 
@@ -1388,17 +1486,41 @@ function projectGoal(view) {
   }
 }
 
+/** 从作业 detail 里取退出码（宿主的写法是 "exit code: 3"）。 */
+function exitCodeOfDetail(detail) {
+  const m = /exit code:\s*(-?\d+)/i.exec(String(detail || ''))
+  return m ? Number(m[1]) : null
+}
+
+/**
+ * 后台作业算不算「失败」：宿主报 failed，或者命令跑完了但退出码非 0。
+ * 宿主的 bash 后台作业只要跑完就记 completed，非 0 退出只写在 detail 里（"exit code: 3"），
+ * 所以只认 status==='failed' 会把最常见的「后台命令跑挂了」全部漏掉（0.12.15 真机实测）。
+ */
+function isJobFailure(job) {
+  if (!job) return false
+  if (job.status === 'failed') return true
+  if (job.status === 'completed') {
+    const code = exitCodeOfDetail(job.detail)
+    return code !== null && code !== 0
+  }
+  return false
+}
+
 function projectJob(job) {
   if (!job || typeof job !== 'object') return null
   const id = String(job.id ?? '')
   if (id.length === 0) return null
+  const status = String(job.status ?? 'unknown')
+  const detail = text(job.detail, 200)
   return {
     id,
     label: text(job.label, 160) || '未命名作业',
     kind: String(job.kind ?? ''),
-    status: String(job.status ?? 'unknown'),
+    status: status === 'completed' && isJobFailure({ status, detail }) ? 'failed' : status,
     progress: text(job.progress, 200),
-    detail: text(job.detail, 200),
+    detail,
+    exitCode: exitCodeOfDetail(detail),
     startedAt: Number(job.startedAt) || 0,
     finishedAt: Number(job.finishedAt) || 0,
     outputBytes: Number(job.output && job.output.total) || 0,
@@ -1530,6 +1652,34 @@ function maybeAutoPause(ctx, flights, policy, now) {
   return paused
 }
 
+/**
+ * 「接手」建议指令：每条待处置项预先填好一句可以直接发给 agent 的话。
+ * 只是草稿，用户可在面板上改完再发——所以措辞要像人说的话，而不是机器命令。
+ */
+function suggestPromptFor(item) {
+  const context = oneLine(item.detail, 180)
+  const title = oneLine(item.title, 120)
+  switch (item.code) {
+    // 「在等你回答」没有建议指令：宿主里提问卡必须由人在会话里作答（选选项 / 填文字），
+    // 从塔台发一条普通消息只会排到下一轮、解不开这个等待（0.12.15 真机验证过 queue 与 steer 都不行）。
+    // 返回空串 → 面板不给「接手」，只留「打开会话」，免得让人以为发一句话就能放行。
+    case 'question.waiting':
+      return ''
+    case 'goal.blocked':
+      return '目标受阻：' + (title || '（原因未说明）') + '。请说明卡在哪、需要我做什么决定，然后继续推进。'
+    case 'goal.paused':
+      return '继续推进目标：' + (context || '（目标）')
+    case 'goal.idle':
+      return '目标「' + (context || '（目标）') + '」有一段时间没有新进展了。请说明当前进度，然后继续推进；如果被什么阻塞，直接说。'
+    case 'flight.stalled':
+      return '你还在执行吗？请说明当前进行到哪一步；如果卡住了，说明原因并给出下一步。'
+    case 'job.failed':
+      return '后台作业失败：' + (title || '（作业）') + '。请查看日志定位原因，修复后重试。'
+    default:
+      return '请说明当前进度，并继续推进。'
+  }
+}
+
 /** 「需要你」只由确定性规则产生：没有模型、没有猜测、没有阈值玄学。 */
 function collectAttention(flights, now, policy, questions) {
   const items = []
@@ -1622,7 +1772,13 @@ function collectAttention(flights, now, policy, questions) {
     const rank = (item) => (item.level === 'urgent' ? 0 : 1)
     return rank(a) - rank(b) || b.at - a.at
   })
-  return items.slice(0, 20)
+  // 可接手的每条都带一句建议指令（「接手」时预填，可改后发送）；没有指令的（在等你回答）就不带 prompt 字段
+  const kept = items.slice(0, 20)
+  for (const item of kept) {
+    const draft = suggestPromptFor(item)
+    if (draft) item.prompt = draft
+  }
+  return kept
 }
 
 async function collectSchedules(ctx, now) {
@@ -1776,6 +1932,35 @@ async function handleAction(ctx, body) {
       const view = goalsSvc.create(agent, request)
       recordAction({ at: Date.now(), verb: 'create', sessionId, label: text(view && view.objective, 80), outcome: 'ok' })
       return { ok: true, result: projectGoal(view) }
+    } catch (error) {
+      return { ok: false, error: String(error && error.message ? error.message : error) }
+    }
+  }
+
+  // 「接手」：从塔台向该会话发一条用户指令。走宿主公开的 sessionController.prompt，
+  // 和用户在输入框里发消息是同一条路径（source 标成 user），不是往 agent 里塞私货。
+  if (action === 'session.prompt') {
+    const controller = service(ctx, 'sessionController')
+    const message = String(body?.text ?? '').trim()
+    if (!agent || sessionId.length === 0) return { ok: false, error: '该会话已不在运行' }
+    if (typeof controller?.prompt !== 'function') return { ok: false, error: '宿主不支持从塔台发指令（缺少 sessionController.prompt）' }
+    if (message.length === 0) return { ok: false, error: '指令内容不能为空' }
+    if (message.length > 2000) return { ok: false, error: '指令过长（上限 2000 字）' }
+    // 默认排队：agent 空闲时立刻开始，正在跑时等它这一轮结束再处理；不打断正在做的事。
+    const mode = body?.mode === 'steer' ? 'steer' : 'queue'
+    try {
+      const ack = await controller.prompt(
+        {
+          requestId: 'tower-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10),
+          sessionId,
+          mode,
+          content: [{ type: 'text', text: message }],
+        },
+        new AbortController().signal,
+      )
+      if (!ack || ack.accepted === false) return { ok: false, error: '宿主没有接受这条指令' }
+      recordAction({ at: Date.now(), verb: 'prompt', sessionId, label: text(message, 80), outcome: mode })
+      return { ok: true, result: { accepted: true, mode } }
     } catch (error) {
       return { ok: false, error: String(error && error.message ? error.message : error) }
     }
@@ -2033,4 +2218,4 @@ export function apply(ctx) {
  * 仅供本仓库的离线冒烟测试使用：不参与宿主装配。
  * 有了它，「快照形状」和「动作分发」可以在没有真机 boot 的情况下被断言。
  */
-export const __internal = { buildSnapshot, handleAction, collectAttention, projectGoal, projectJob, handleRequest, readJobTail, recentActions, collectCapabilities, readGoalFromEvents, collectClosedGoals, readJobsFromEvents, collectJobHistory, readOutputsFromEvents, outputPathsOfCall, patchPathsOf, OUTPUT_KIND_LABELS, IDLE_MS, auditStatus, auditVerify, appendAudit, buildShiftReport, readPolicy, normalizePolicy, maybeAutoPause, readLedgerCosts, noteSessionEvent, listPendingQuestions, PENDING_QUESTION_TTL, markdownToHtml, loadPolicy, TEAM_POLICY_FILE, resetPolicyCache }
+export const __internal = { buildSnapshot, handleAction, collectAttention, suggestPromptFor, projectGoal, projectJob, isJobFailure, exitCodeOfDetail, handleRequest, readJobTail, recentActions, collectCapabilities, readGoalFromEvents, collectClosedGoals, readJobsFromEvents, collectJobHistory, collectDailyActivity, readOutputsFromEvents, outputPathsOfCall, patchPathsOf, OUTPUT_KIND_LABELS, IDLE_MS, auditStatus, auditVerify, appendAudit, buildShiftReport, readPolicy, normalizePolicy, maybeAutoPause, readLedgerCosts, noteSessionEvent, listPendingQuestions, PENDING_QUESTION_TTL, markdownToHtml, loadPolicy, TEAM_POLICY_FILE, resetPolicyCache }

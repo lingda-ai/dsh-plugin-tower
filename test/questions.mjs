@@ -36,6 +36,15 @@ __internal.noteSessionEvent('session-b', {
 pending = __internal.listPendingQuestions(now)
 assert(pending.some((q) => q.callId === 'call-2' && q.summary === '用哪个分支？'), 'args 为 JSON 字符串也能解析')
 
+// 宿主真实事件形状：参数键是 arguments，且是 JSON 字符串（0.12.15 真机逮到过这里只查 args 导致摘要为空）
+__internal.noteSessionEvent('session-b', {
+  type: 'tool/call',
+  data: { turn: 2, step: 1, callId: 'call-real', name: 'ask_user_question', arguments: '{"questions": [{"id": "choice", "question": "方案 A 还是方案 B？", "options": [{"label": "方案 A"}, {"label": "方案 B"}]}]}' },
+})
+pending = __internal.listPendingQuestions(now)
+assert(pending.some((q) => q.callId === 'call-real' && q.summary === '方案 A 还是方案 B？'), '真实宿主事件（arguments 键）能取到问题原文')
+__internal.noteSessionEvent('session-b', { type: 'tool/result', data: { callId: 'call-real' } })
+
 // 别的工具不算
 __internal.noteSessionEvent('session-a', { type: 'tool/call', data: { name: 'bash', callId: 'call-3' } })
 assert(__internal.listPendingQuestions(now).every((q) => q.callId !== 'call-3'), '非 ask_user_question 的工具不入队')

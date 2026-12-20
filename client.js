@@ -204,6 +204,12 @@ window.__ModuleLoader__.load({
         'act.kill': '终止',
         'act.runNow': '立即执行',
         'act.working': '处理中…',
+        'act.takeover': '接手',
+        'act.takeoverHint': '从塔台直接给这个会话发一句指令，不用切过去',
+        'handoff.send': '发送',
+        'handoff.sending': '发送中…',
+        'handoff.hint': '作为你的消息发出 · Enter 发送，Esc 取消',
+        'cap.prompt': '发指令',
         'job.running': '运行中',
         'job.stopping': '终止中',
         'job.failed': '失败',
@@ -393,6 +399,12 @@ window.__ModuleLoader__.load({
         'act.kill': 'Kill',
         'act.runNow': 'Run now',
         'act.working': 'Working…',
+        'act.takeover': 'Take over',
+        'act.takeoverHint': 'Send this session an instruction straight from Tower',
+        'handoff.send': 'Send',
+        'handoff.sending': 'Sending…',
+        'handoff.hint': 'Sent as your message · Enter to send, Esc to cancel',
+        'cap.prompt': 'Send prompt',
         'job.running': 'Running',
         'job.stopping': 'Stopping',
         'job.failed': 'Failed',
@@ -628,6 +640,13 @@ window.__ModuleLoader__.load({
 .twr-outputs__kind--present { color: ${T.ok}; border-color: color-mix(in srgb, ${T.ok} 45%, transparent); }
 .twr-outputs__times { flex: 0 0 auto; color: ${T.faint}; font-size: 9px; }
 .twr-outputs__copied { flex: 0 0 auto; color: ${T.ok}; font-size: 9px; }
+.twr-handoff { display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
+.twr-handoff__box { width: 100%; box-sizing: border-box; resize: vertical; min-height: 44px; font: inherit; font-size: 11px;
+  line-height: 1.55; padding: 6px 8px; border-radius: 6px; border: 1px solid ${T.border}; background: ${T.surface};
+  color: ${T.text}; outline: none; }
+.twr-handoff__box:focus { border-color: color-mix(in srgb, ${T.brand} 55%, ${T.border}); }
+.twr-handoff__row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.twr-handoff__hint { font-size: 9.5px; color: ${T.faint}; }
 .twr-group { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: transparent;
   color: ${T.text2}; font: inherit; font-size: 10.5px; padding: 5px 2px 3px; cursor: pointer; text-align: left; }
 .twr-group:hover { color: ${T.text}; }
@@ -747,15 +766,23 @@ window.__ModuleLoader__.load({
             put({ ok: false, loading: false, error: String((data && data.error) || 'bad-payload') })
             return
           }
+          // 0.12.15 修：以前这里只拷了 counts/attention/flights/schedules，
+          // 把 caps / policy / version / recent 全丢了——真机上「建目标」「接手」依赖 caps 就永远不出现，
+          // 页脚也不显示版本号与「N 项不可用」。渲染测试喂的是手写快照，所以一直没逮到。
           put({
             ok: true,
             loading: false,
             error: '',
             at: Number(data.at) || Date.now(),
+            version: typeof data.version === 'string' ? data.version : state.version || '',
+            caps: data.caps && typeof data.caps === 'object' ? data.caps : null,
+            policy: data.policy && typeof data.policy === 'object' ? data.policy : state.policy || null,
+            policyWarnings: Array.isArray(data.policyWarnings) ? data.policyWarnings : [],
             counts: data.counts || EMPTY_COUNTS,
             attention: Array.isArray(data.attention) ? data.attention : [],
             flights: full && Array.isArray(data.flights) ? data.flights : full ? [] : state.flights,
             schedules: full && Array.isArray(data.schedules) ? data.schedules : full ? [] : state.schedules,
+            recent: full && Array.isArray(data.recent) ? data.recent : full ? [] : state.recent || [],
           })
         } catch (error) {
           put({ ok: false, loading: false, error: String(error && error.message ? error.message : error) })
@@ -1431,8 +1458,10 @@ window.__ModuleLoader__.load({
             const data = await response.json().catch(() => null)
             if (!data || data.ok !== true) throw new Error((data && data.error) || 'HTTP ' + response.status)
             await store.refresh()
+            return true
           } catch (actionError) {
             setError(String(actionError && actionError.message ? actionError.message : actionError))
+            return false
           } finally {
             setPending('')
           }
@@ -1737,6 +1766,21 @@ window.__ModuleLoader__.load({
         const urgent = item.level === 'urgent'
         const color = urgent ? T.bad : T.warn
         const jobKey = 'job:' + item.jobId + ':' + item.sessionId
+        // 接手：点开后是一段可改的草稿（服务端按 item.code 预填），发送走 session.prompt。
+        // 真正发消息的是你自己——塔台只省掉「切过去、重新描述一遍」这两步。
+        const promptKey = 'prompt:' + item.sessionId
+        const [draft, setDraft] = React.useState(null)
+        const canTake = props.canPrompt === true && typeof item.prompt === 'string' && item.prompt.length > 0
+        const draftText = draft === null ? '' : String(draft)
+        const busy = action.pending === promptKey
+        async function sendDraft() {
+          if (busy || draftText.trim().length === 0) return
+          const ok = await action.run(promptKey, { action: 'session.prompt', sessionId: item.sessionId, text: draftText.trim() })
+          if (ok) {
+            setDraft(null)
+            onSnooze(item) // 指令已发出：这一条先收起，别在等 agent 执行时反复催你
+          }
+        }
         return h(
           'div',
           {
@@ -1798,10 +1842,42 @@ window.__ModuleLoader__.load({
                   props.armed === jobKey ? t('act.confirmKill') : t('act.kill'),
                 )
               : null,
+            canTake && draft === null
+              ? h(Button, { tone: 'accent', title: t('act.takeoverHint'), onClick: () => setDraft(item.prompt) }, t('act.takeover'))
+              : null,
             h(Button, { tone: 'ghost', onClick: () => props.onOpen(item.sessionId) }, t('act.open')),
             h('span', { style: { flex: 1 } }),
             h(Button, { tone: 'ghost', title: t('act.snoozeHint'), onClick: () => onSnooze(item) }, t('act.snooze')),
           ),
+          draft !== null
+            ? h(
+                'div',
+                { className: 'twr-handoff' },
+                h('textarea', {
+                  className: 'twr-handoff__box',
+                  value: draftText,
+                  rows: 2,
+                  autoFocus: true,
+                  disabled: busy,
+                  placeholder: t('act.takeoverHint'),
+                  onChange: (event) => setDraft(event.target.value),
+                  onKeyDown: (event) => {
+                    if (event.key === 'Enter' && !event.shiftKey) {
+                      event.preventDefault()
+                      sendDraft()
+                    }
+                    if (event.key === 'Escape') setDraft(null)
+                  },
+                }),
+                h(
+                  'div',
+                  { className: 'twr-handoff__row' },
+                  h(Button, { tone: 'accent', disabled: busy || draftText.trim().length === 0, onClick: sendDraft }, busy ? t('handoff.sending') : t('handoff.send')),
+                  h(Button, { tone: 'ghost', disabled: busy, onClick: () => setDraft(null) }, t('act.cancel')),
+                  h('span', { className: 'twr-handoff__hint' }, t('handoff.hint')),
+                ),
+              )
+            : null,
         )
       }
 
@@ -2215,19 +2291,25 @@ window.__ModuleLoader__.load({
             } catch {
               delta = ''
             }
+            const fresh = {
+              markdown: String(data.markdown || ''),
+              generatedAt: Number(data.generatedAt) || Date.now(),
+            }
             setReport((prev) =>
               Object.assign({}, prev, {
                 loading: false,
                 loaded: true,
-                markdown: String(data.markdown || ''),
-                generatedAt: Number(data.generatedAt) || Date.now(),
+                markdown: fresh.markdown,
+                generatedAt: fresh.generatedAt,
                 windowHours: Number(data.windowHours) || 24,
                 delta,
                 error: '',
               }),
             )
+            return fresh
           } catch (error) {
             setReport((prev) => Object.assign({}, prev, { loading: false, loaded: true, error: String(error && error.message ? error.message : error) }))
+            return null
           }
         }, [])
 
@@ -2244,13 +2326,17 @@ window.__ModuleLoader__.load({
           }
         }
 
-        function downloadReport() {
+        async function downloadReport() {
           try {
-            const blob = new Blob([report.markdown || ''], { type: 'text/markdown;charset=utf-8' })
+            // 报告是「截至此刻」的快照：点下载时重新生成一份，不用展开时那一份旧的
+            const fresh = await loadReport()
+            const md = (fresh && fresh.markdown) || report.markdown || ''
+            const at = (fresh && fresh.generatedAt) || report.generatedAt || Date.now()
+            const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' })
             const url = URL.createObjectURL(blob)
             const link = document.createElement('a')
             link.href = url
-            link.download = 'tower-report-' + new Date(report.generatedAt || Date.now()).toISOString().slice(0, 10) + '.md'
+            link.download = 'tower-report-' + new Date(at).toISOString().slice(0, 10) + '.md'
             document.body.appendChild(link)
             link.click()
             link.remove()
@@ -2260,10 +2346,11 @@ window.__ModuleLoader__.load({
           }
         }
 
-        function copyReport() {
+        async function copyReport() {
           try {
             if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(report.markdown || '')
+              const fresh = await loadReport()
+              navigator.clipboard.writeText((fresh && fresh.markdown) || report.markdown || '')
               setReport((prev) => Object.assign({}, prev, { copied: true }))
               window.setTimeout(() => setReport((prev) => Object.assign({}, prev, { copied: false })), 1400)
             }
@@ -2659,6 +2746,7 @@ window.__ModuleLoader__.load({
                         goal: goalBySession[item.sessionId],
                         armed,
                         requestConfirm,
+                        canPrompt: Boolean(snapshot.caps && snapshot.caps.prompt),
                       }),
                     ),
                   )
@@ -3301,8 +3389,11 @@ window.__ModuleLoader__.load({
                             Button,
                             {
                               tone: 'ghost',
-                              onClick: () =>
-                                setReport((prev) => Object.assign({}, prev, { showPreview: !prev.showPreview })),
+                              onClick: () => {
+                                const opening = !report.showPreview
+                                setReport((prev) => Object.assign({}, prev, { showPreview: opening }))
+                                if (opening) loadReport()
+                              },
                             },
                             report.showPreview ? t('report.hidePreview') : t('report.preview'),
                           ),

@@ -136,7 +136,7 @@ const snapshot = {
   error: '',
   at: now,
   version: '0.1.6',
-  caps: { agents: true, goals: true, goalCreate: true, jobs: true, log: true, schedule: true, sessions: true },
+  caps: { agents: true, goals: true, goalCreate: true, jobs: true, log: true, schedule: true, sessions: true, prompt: true },
   policy: { idleMinutes: 20, historyHours: 24, historyLimit: 20, notifyOnlyUrgent: true, autoPauseEnabled: false, autoPauseAfterMinutes: 45 },
   counts: { live: 3, running: 1, goals: 1, urgent: 1, waiting: 1, jobs: 2, schedules: 1 },
   attention: [
@@ -147,6 +147,7 @@ const snapshot = {
       label: 'tower',
       title: '目标受阻：缺少宿主接口凭证',
       detail: '把右侧栏插件做成可交付的产品',
+      prompt: '目标受阻：缺少宿主接口凭证。请说明卡在哪、需要我做什么决定，然后继续推进。',
       at: now - 180000,
     },
     {
@@ -340,6 +341,10 @@ assert(joined.indexOf('通知') >= 0, '头部渲染出通知开关')
 assert(joined.indexOf('2 个产出') >= 0, '航班卡渲染出产出数量')
 assert(joined.indexOf('周报.docx +1') >= 0, '产出摘要显示最近文件名与其余数量')
 assert(joined.indexOf('已复制路径') < 0, '未点击时不显示复制提示')
+// 本轮新增：待处置「接手」（内联发指令）
+assert(joined.indexOf('接手') >= 0, '待处置项渲染出「接手」入口')
+assert(joined.indexOf('发送') < 0, '未点接手时不显示内联发送框')
+assert(propBag.some((p) => typeof p.title === 'string' && p.title.indexOf('直接给这个会话发一句指令') >= 0), '接手按钮带说明提示')
 
 // 空快照也要能渲染（新装用户第一眼）
 const emptyStore = {
@@ -381,5 +386,6 @@ try {
 const degradedJoined = text.join('|')
 assert(degradedThrew === null, '降级快照渲染不抛异常' + (degradedThrew ? '（' + degradedThrew.message + '）' : ''))
 assert(degradedJoined.indexOf('3 项不可用') >= 0, '页脚显示降级项数')
+assert(degradedJoined.indexOf('接手') < 0, '宿主没有 sessionController.prompt 时不渲染「接手」')
 
 console.log(process.exitCode ? '\nRENDER FAILED' : '\nRENDER PASSED')
